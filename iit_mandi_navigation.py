@@ -1,0 +1,804 @@
+"""Mapless A-VSGP navigation. Run --help or --self-test. Distances in m, angles in rad."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import time
+from collections import Counter, deque
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+import numpy as np
+from scipy.linalg import cholesky, cho_solve, solve_triangular
+from scipy.ndimage import distance_transform_edt, map_coordinates
+from scipy.optimize import minimize
+from scipy.spatial import cKDTree
+from scipy.spatial.distance import cdist
+from threadpoolctl import threadpool_limits
+
+
+@dataclass(frozen=True)
+class Config:
+    # Reported in Section V
+    dt: float = .10
+    wheelbase: float = 3.807
+    horizon: int = 15
+    range_max: float = 60.
+    noise: float = .10
+    forget: float = .95
+    inducing_max: int = 100
+    steer_max: float = math.radians(40.11)
+    v_min: float = -5.
+    v_max: float = 10.
+    pitch_max: float = math.radians(28.65)
+    roll_max: float = math.radians(28.65)
+    rough_max: float = 2.5
+    step_max: float = 1.
+    clearance: float = 1.5
+    # Demo choices. Paper uses KL 2500 and goal tolerance 7 m.
+    kl_threshold: float = 5.
+    tolerance: float = 1.0
+    sensor_height: float = 1.8
+    kernel_length: float = .55
+    signal_std: float = 4.
+    trusted_std: float = 3.8
+    width: float = 1.8
+    length: float = 4.5
+    segment_margin: float = .35
+    grid_step: float = .45
+    grid_extent: float = 13.5
+    support_radius: float = .62
+    stride_limit: float = 3.6
+    acceleration: float = 4.
+    steer_rate: float = 1.
+    lateral_accel: float = 3.
+    terminal_radius: float = 1.8
+    retain_scans: int = 4
+    training_points: int = 640
+    control_blocks: int = 3
+    reuse_ticks: int = 5
+    schedule: str = "guarded"
+
+
+def norm(v):
+    return np.linalg.norm(v, axis=-1)
+
+
+def wrap(angle):
+    return np.arctan2(np.sin(angle), np.cos(angle))
+
+
+def rotation(yaw):
+    return np.array([[np.cos(yaw), -np.sin(yaw)], [np.sin(yaw), np.cos(yaw)]])
+
+
+def to_world(points, sensor):
+    xy = points[:, :2] @ rotation(sensor[3]).T + sensor[:2]
+    return np.column_stack((xy, points[:, 2] + sensor[2]))
+
+
+def to_sensor(points, sensor):
+    xy = (points[:, :2] - sensor[:2]) @ rotation(sensor[3])
+    return np.column_stack((xy, points[:, 2] - sensor[2]))
+
+
+def spherical(points):
+    r = norm(points)
+    a = np.arctan2(points[:, 1], points[:, 0])
+    b = np.arctan2(points[:, 2], norm(points[:, :2]))
+    return np.column_stack((a, b)), r
+
+
+def step(state, control, c):
+    speed, steer = control
+    dyaw = c.dt * speed * np.tan(steer) / c.wheelbase
+    mid = state[2] + .5 * dyaw
+    return state + [c.dt * speed * np.cos(mid), c.dt * speed * np.sin(mid), dyaw]
+
+
+class SyntheticLidar:
+    """First intersection with a height field. Only this simulator sees the terrain function."""
+    def __init__(self, scene, seed, c):
+        self.scene, self.rng, self.c = scene, np.random.default_rng(seed), c
+        az, el = np.meshgrid(np.linspace(-np.pi, np.pi, 128, endpoint=False),
+                             -np.arctan2(c.sensor_height, np.linspace(.15, 18., 40)))
+        self.az, self.el = az.ravel(), el.ravel()
+
+    def height(self, x, y):
+        h = .05 * x + .09 * np.sin(.35 * x) * np.cos(.25 * y)
+        if self.scene == "flat":
+            return np.zeros_like(x)
+        if self.scene == "ditch":
+            return h - 2.1 * ((x >= 7.) & (x <= 10.))
+        if self.scene == "obstacle":
+            return h + 2.3 * (((x - 9.) / 1.8)**2 + ((y - 1.) / 1.4)**2 < 1.)
+        return h
+
+    def scan(self, state):
+        x, y, yaw = state
+        sensor = np.array([x, y, self.height(x, y) + self.c.sensor_height, yaw])
+        # Vectorized ray marching with bisection at the first crossing.
+        a = self.az + yaw
+        dirs = np.column_stack((np.cos(a)*np.cos(self.el), np.sin(a)*np.cos(self.el),
+                                np.sin(self.el)))
+        active = np.arange(len(dirs))
+        hits = np.full(len(dirs), np.nan)
+        increment = .35
+        for upper in np.arange(increment, self.c.range_max + increment, increment):
+            upper = min(upper, self.c.range_max)
+            p = sensor[:3] + upper * dirs[active]
+            hit = p[:, 2] <= self.height(p[:, 0], p[:, 1])
+            ids = active[hit]
+            if len(ids):
+                lo, hi = np.full(len(ids), upper-increment), np.full(len(ids), upper)
+                for _ in range(6):
+                    mid = .5 * (lo+hi)
+                    p = sensor[:3] + mid[:, None] * dirs[ids]
+                    above = p[:, 2] > self.height(p[:, 0], p[:, 1])
+                    lo, hi = np.where(above, mid, lo), np.where(above, hi, mid)
+                hits[ids] = .5 * (lo+hi)
+            active = active[~hit]
+            if not len(active):
+                break
+        valid = np.isfinite(hits)
+        # Smaller synthetic range jitter than the assumed GP noise floor.
+        dist = hits[valid] + self.rng.normal(0., .012, np.sum(valid))
+        local_dirs = dirs[valid].copy()
+        local_dirs[:, :2] = local_dirs[:, :2] @ rotation(yaw)
+        return local_dirs * dist[:, None], sensor
+
+
+class SparseTerrainGP:
+    """Gaussian-likelihood variational optimum in whitened inducing coordinates, Eq. 7."""
+    def __init__(self, c):
+        self.c = c
+        self.history = deque(maxlen=c.retain_scans)
+        self.anchor = None
+
+    def kernel(self, a, b):
+        # Chordal azimuth distance makes the covariance continuous at +/- pi.
+        def embed(z):
+            return np.column_stack((np.cos(z[:, 0]), np.sin(z[:, 0]), z[:, 1]))
+        return self.c.signal_std**2 * np.exp(-cdist(embed(a), embed(b), "sqeuclidean")
+                                               / (2*self.c.kernel_length**2))
+
+    def fit(self, world, sensor, tick):
+        c = self.c
+        current = to_sensor(world, sensor)
+        near = current[norm(current[:, :2]) < 12.]
+        self.plane = np.array([0., 0., -c.sensor_height])
+        if len(near) >= 12:
+            design = np.column_stack((near[:, :2], np.ones(len(near))))
+            # Robust tangent plane for the GP mean; all inputs come from the scan.
+            for _ in range(3):
+                err = near[:, 2] - design @ self.plane
+                weight = np.sqrt(np.minimum(1., .12/np.maximum(abs(err), 1e-8)))
+                self.plane = np.linalg.lstsq(weight[:, None]*design, weight*near[:, 2], rcond=None)[0]
+        ids = np.linspace(0, len(world)-1, min(c.training_points, len(world)), dtype=int)
+        self.history.append((world[ids].copy(), tick))
+        self.anchor = sensor.copy()
+        positions = np.vstack([w for w, _ in self.history])
+        weights = np.concatenate([np.full(len(w), c.forget**(tick-t)) for w, t in self.history])
+        z, r = spherical(to_sensor(positions, sensor))
+        keep = (r > .1) & (r <= c.range_max)
+        z, r, weights = z[keep], r[keep], weights[keep]
+        y = c.range_max - r
+        residual = y - self.prior(z)
+        self.bias = np.average(residual, weights=weights)
+        # Greedy age-weighted farthest-point coverage; recompute the capped set each update.
+        features = np.column_stack((np.cos(z[:, 0]), np.sin(z[:, 0]), z[:, 1]))
+        idx = int(np.argmax(weights))
+        nearest = np.full(len(z), np.inf)
+        selected = []
+        for _ in range(min(c.inducing_max, len(z))):
+            selected.append(idx)
+            nearest = np.minimum(nearest, np.sum((features-features[idx])**2, axis=1))
+            idx = int(np.argmax(nearest*weights))
+            if nearest[idx] < 1e-10:
+                break
+        self.inducing = z[selected]
+        self.L = cholesky(self.kernel(self.inducing, self.inducing)
+                          + 1e-7*np.eye(len(selected)), lower=True)
+        A = self.features(z)
+        precision = weights / c.noise**2
+        self.B = cholesky(np.eye(len(selected)) + (A*precision) @ A.T, lower=True)
+        self.mean = cho_solve((self.B, True), A @ (precision*(residual-self.bias)))
+
+    def prior(self, z):
+        a, b = z.T
+        dx, dy, offset = self.plane
+        height = max(.1, -offset)
+        down = np.cos(b)*(dx*np.cos(a)+dy*np.sin(a))-np.sin(b)
+        return self.c.range_max - height/np.maximum(down, height/self.c.range_max)
+
+    def features(self, z):
+        return solve_triangular(self.L, self.kernel(self.inducing, z), lower=True)
+
+    def predict(self, z):
+        A = self.features(z)
+        post = solve_triangular(self.B, A, lower=True)
+        variance = self.c.signal_std**2 - (A*A).sum(axis=0) + (post*post).sum(axis=0)
+        return self.prior(z) + self.bias + self.mean @ A, np.maximum(variance, 0.)
+
+    def observe(self, world):
+        """Score all valid returns in the last fitted sensor frame, before admitting this scan."""
+        xyz = to_sensor(world, self.anchor)
+        z, r = spherical(xyz)
+        mean, var = self.predict(z)
+        noise2 = self.c.noise**2
+        pred_var = var + noise2
+        kl = .5*(np.log(pred_var/noise2) + (noise2+(self.c.range_max-r-mean)**2)/pred_var - 1)
+        predicted_r = self.c.range_max-mean
+        predicted = to_world(xyz * (predicted_r/np.maximum(r, 1e-8))[:, None], self.anchor)
+        trusted = ((var <= self.c.trusted_std**2) & (predicted_r > 0)
+                   & (predicted_r <= self.c.range_max) & (r > .1))
+        return float(np.mean(kl)), predicted, trusted
+
+
+class LocalTerrain:
+    """Local raster rebuilt from current returns; unseen terrain and raw breaks remain excluded."""
+    def __init__(self, world, predicted, trusted, state, c):
+        self.c = c
+        n = int(np.ceil(c.grid_extent/c.grid_step))
+        self.origin = state[:2] - n*c.grid_step
+        self.shape = (2*n+1, 2*n+1)
+        grid = np.indices(self.shape).reshape(2, -1).T*c.grid_step + self.origin
+        count = len(grid)
+        self.slope = np.zeros((count, 2))
+        self.rough = np.zeros(count)
+        self.jump = np.zeros(count)
+        valid = np.zeros(count, dtype=bool)
+        # Large disagreement with a raw return must never silently bridge a ditch.
+        trusted = trusted & (norm(predicted-world) <= .9)
+        if len(world) >= 10 and np.sum(trusted) >= 10:
+            # Nearest points plus four surrounding offsets capture both sides of a raw edge.
+            offsets = c.grid_step*np.array([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])
+            rawtree = cKDTree(world[:, :2])
+            d, idx = rawtree.query((grid[:, None, :]+offsets).reshape(-1, 2))
+            d, idx = d.reshape(count, -1), idx.reshape(count, -1)
+            raw = world[idx]
+            self.jump = np.ptp(raw[:, :, 2], axis=1)
+            trusted_pts = .8*world[trusted] + .2*predicted[trusted]
+            dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
+            dp, ip = dp.reshape(count, -1), ip.reshape(count, -1)
+            pts = trusted_pts[ip]
+            centered = pts - np.mean(pts, axis=1, keepdims=True)
+            xy = centered[:, :, :2]
+            gram = xy.transpose(0, 2, 1) @ xy
+            rhs = (xy.transpose(0, 2, 1) @ centered[:, :, 2:])[:, :, 0]
+            self.slope = np.linalg.solve(gram + 1e-5*np.eye(2), rhs[..., None])[..., 0]
+            residual = centered[:, :, 2] - np.einsum("ijk,ik->ij", xy, self.slope)
+            self.rough = np.sqrt(np.mean(residual**2, axis=1))
+            # All orientations admitted by this mask satisfy pitch and roll limits.
+            valid = ((d.max(axis=1) <= c.support_radius) & (dp[:, 0] <= c.support_radius)
+                     & (dp.max(axis=1) <= c.support_radius) & (np.linalg.eigvalsh(gram)[:, 0] > .001)
+                     & (np.arctan(norm(self.slope)) <= min(c.pitch_max, c.roll_max))
+                     & (self.jump <= c.step_max) & (self.rough <= c.rough_max))
+        mask = valid.reshape(self.shape)
+        mask[[0, -1], :] = False
+        mask[:, [0, -1]] = False
+        self.slope = self.slope.reshape(*self.shape, 2)
+        self.rough = self.rough.reshape(self.shape)
+        self.jump = self.jump.reshape(self.shape)
+        # f is a lower bound on clearance from the footprint to rejected raster cells:
+        # circumscribed footprint plus cell and interpolation allowances.
+        self.radius = .5*math.hypot(c.width, c.length)
+        self.clearance = (distance_transform_edt(mask)*c.grid_step
+                          - self.radius - math.sqrt(2)*c.grid_step)
+
+    def field(self, f, xy, outside=0.):
+        coords = (np.atleast_2d(xy)-self.origin).T / self.c.grid_step
+        return map_coordinates(f, coords, order=1, mode="constant", cval=outside)
+
+    def margins(self, xy):
+        return self.field(self.clearance, xy, -10.) - self.c.clearance
+
+    def terms(self, xy, heading):
+        c = self.c
+        dx = self.field(self.slope[:, :, 0], xy)
+        dy = self.field(self.slope[:, :, 1], xy)
+        sn, cs = np.sin(heading), np.cos(heading)
+        pitch = np.abs(np.arctan(dx*cs + dy*sn))/c.pitch_max
+        roll = np.abs(np.arctan(-dx*sn + dy*cs))/c.roll_max
+        return np.column_stack((pitch, roll, self.field(self.rough, xy)/c.rough_max,
+                                self.field(self.jump, xy)/c.step_max,
+                                c.clearance/np.clip(self.field(self.clearance, xy), .1, 4*c.clearance)))
+
+    def path(self, start, end):
+        length = norm(end-start)
+        points = np.linspace(start, end, max(2, int(np.ceil(length/.18))+1))
+        # Sample with half-spacing reserve for clearance between checks.
+        if np.min(self.margins(points)) < .09:
+            return None
+        heading = np.arctan2(*(end-start)[::-1])
+        return self.terms(points, heading).max(axis=0)
+
+
+TERRAIN_WEIGHTS = np.array([50., 20., 10., 100., 4.])
+
+
+def subgoal(state, goal, previous, terrain, c):
+    pos = state[:2]
+    look = min(norm(goal-pos), c.stride_limit)
+    goal_bearing = wrap(np.arctan2(*(goal-pos)[::-1])-state[2])
+    curvature_limit = np.tan(c.steer_max)/c.wheelbase
+    if (norm(goal-pos) <= look+1e-8 and abs(goal_bearing) < np.pi/2
+            and terrain.path(pos, goal) is not None):
+        return goal.copy()
+    # A visible goal can be farther away than the finite-horizon terminal set.
+    # Track its bearing in manageable increments when the next two strides are verified.
+    distance = norm(goal-pos)
+    direction = (goal-pos)/distance
+    probe = pos + min(distance, 2*look)*direction
+    if (abs(goal_bearing) < np.pi/2 and 2*abs(np.sin(goal_bearing)) <= curvature_limit*look
+            and terrain.path(pos, probe) is not None):
+        return pos + look*direction
+    # Discretized angular boundary of a near-field ring. Include only corridors with
+    # footprint clearance; contiguous angular bins form the paper's width segments.
+    angles = np.deg2rad(np.arange(-80., 81., 4.))
+    for radius in (look, .78*look):
+        def endpoint(a):
+            return pos + radius*np.array([np.cos(state[2]+a), np.sin(state[2]+a)])
+        # Determine segment width first, then perform full swept-footprint checks.
+        ends = np.array([endpoint(a) for a in angles])
+        ok = terrain.margins(ends) + terrain.radius >= 0
+        edges = np.flatnonzero(np.diff(np.r_[False, ok, False]))
+        scored = []
+        for left, right in edges.reshape(-1, 2):
+            lo, hi = angles[left]-.5*np.deg2rad(4), angles[right-1]+.5*np.deg2rad(4)
+            slots = int(radius*(hi-lo)/(c.width+c.segment_margin))
+            if slots < 1:
+                continue
+            candidates = [(lo+hi)/2]
+            if slots >= 3:
+                candidates.extend(lo+(np.arange(slots)+.5)*(hi-lo)/slots)
+                if lo <= goal_bearing <= hi:
+                    candidates.append(goal_bearing)
+            for a in candidates:
+                if 2*abs(np.sin(a)) > curvature_limit*radius:
+                    continue
+                g = endpoint(a)
+                terms = terrain.path(pos, g)
+                if terms is None or norm(goal-g) >= norm(goal-pos)-.05:
+                    continue
+                switch = norm(g-previous) if previous is not None else 0.
+                cost = 5.*(TERRAIN_WEIGHTS @ terms**2) + norm(goal-g) + .2*abs(wrap(a)) + 5.*switch
+                scored.append((cost, g))
+        if scored:
+            return min(scored, key=lambda pair: pair[0])[1]
+    return None
+
+
+def rollout(state, controls, c):
+    ds = c.dt*controls[:, 0]
+    dyaw = ds*np.tan(controls[:, 1])/c.wheelbase
+    yaw = state[2]+np.cumsum(dyaw)
+    mid = yaw-.5*dyaw
+    return np.column_stack((state[0]+np.cumsum(ds*np.cos(mid)),
+                            state[1]+np.cumsum(ds*np.sin(mid)), yaw))
+
+
+def solve_nmpc(state, target, last, terrain, c):
+    """Direct shooting with move blocking and SLSQP; validate the returned trajectory."""
+    block = np.minimum(np.arange(c.horizon)*c.control_blocks//c.horizon, c.control_blocks-1)
+    distance = norm(target-state[:2])
+    bearing = wrap(np.arctan2(*(target-state[:2])[::-1])-state[2])
+    # Each decision is an increment per tick in one block, then integrated to controls.
+    initial = np.zeros((c.control_blocks, 2))
+    initial[0] = [np.clip((distance/c.dt/c.horizon-last[0])/5, -c.acceleration*c.dt,
+                          c.acceleration*c.dt), np.clip(bearing/5, -c.steer_rate*c.dt, c.steer_rate*c.dt)]
+    cache_x, cache = None, None
+    def evaluate(x):
+        nonlocal cache_x, cache
+        if cache_x is not None and np.array_equal(x, cache_x):
+            return cache
+        du = x.reshape(-1, 2)[block]
+        u = last + np.cumsum(du, axis=0)
+        states = rollout(state, u, c)
+        # The bound covers the complete footprint between discrete poses.
+        starts = np.vstack((state, states[:-1]))
+        mids = (starts[:, :2]+states[:, :2])/2
+        half_gap = .25*c.dt*np.abs(u[:, 0]) + .01
+        clear = np.minimum.reduce([terrain.margins(starts[:, :2]), terrain.margins(mids),
+                                   terrain.margins(states[:, :2])]) - half_gap
+        delta = target - starts[:, :2]
+        d2 = np.sum(delta**2, axis=1)
+        along = delta[:, 0]*np.cos(starts[:, 2])+delta[:, 1]*np.sin(starts[:, 2])
+        # Smooth faded heading penalty. Finite even at coincident positions.
+        head_cost = (d2 - along*np.sqrt(d2+1e-12))/(d2+.25)
+        terms = terrain.terms(starts[:, :2], starts[:, 2])
+        terminal2 = np.sum((states[-1, :2]-target)**2)
+        cost = (3.*d2.sum() + 4.*head_cost.sum() + np.sum(u*u*[1.5, 2.25])
+                + np.sum(du*du*[2.70, 2.50]) + 2.5*np.sum((terms**2) @ TERRAIN_WEIGHTS)
+                + 15.*terminal2 + 2.*u[-1, 0]**2)
+        lat = u[:, 0]**2*np.tan(u[:, 1])/c.wheelbase
+        margins = np.r_[u[:, 0]-c.v_min, c.v_max-u[:, 0], c.steer_max-np.abs(u[:, 1]),
+                        c.lateral_accel-np.abs(lat), clear, c.terminal_radius**2-terminal2]
+        cache_x, cache = x.copy(), (cost, margins, u)
+        return cache
+    bounds = [(-c.acceleration*c.dt, c.acceleration*c.dt),
+              (-c.steer_rate*c.dt, c.steer_rate*c.dt)]*c.control_blocks
+    result = minimize(lambda x:evaluate(x)[0], initial.ravel(), method="SLSQP", bounds=bounds,
+                      constraints=[{"type":"ineq", "fun":lambda x:evaluate(x)[1]}],
+                      options={"maxiter":65, "ftol":1e-5})
+    _, margins, u = evaluate(result.x)
+    if not result.success or not np.all(np.isfinite(u)) or margins.min() < -1e-5:
+        return None
+    return u.copy()
+
+
+class PID:
+    """Comparison controller with separate distance and steering PID loops and anti-windup."""
+    def __init__(self):
+        self.integral = np.zeros(2)
+        self.previous = None
+
+    def command(self, state, target, last, c):
+        delta = target-state[:2]
+        err = np.array([norm(delta), wrap(np.arctan2(*delta[::-1])-state[2])])
+        derivative = np.zeros(2) if self.previous is None else (err-self.previous)/c.dt
+        self.integral = np.clip(self.integral+c.dt*err, -2., 2.)
+        self.previous = err
+        u = np.array([1.3, .9])*err + [.04, .02]*self.integral + [.04, .04]*derivative
+        cap = min(c.v_max, np.sqrt(c.lateral_accel*c.wheelbase/max(1e-5, abs(np.tan(last[1])))))
+        u = np.clip(u, [0., -c.steer_max], [cap, c.steer_max])
+        limits = c.dt*np.array([c.acceleration, c.steer_rate])
+        return last + np.clip(u-last, -limits, limits)
+
+
+class Navigator:
+    """One tick consumes an XYZ LiDAR scan, sensor pose [x,y,z,yaw], and robot [x,y,yaw]."""
+    def __init__(self, goal, mode, c):
+        self.goal, self.mode, self.c = np.asarray(goal, float), mode, c
+        gp_config = c if mode == "adaptive" else replace(c, retain_scans=1, forget=1.)
+        self.gp, self.pid = SparseTerrainGP(gp_config), PID()
+        self.buffer = deque()
+        self.active_goal = None
+        self.hold_ticks = 0
+        self.held_input = np.zeros(2)
+        self.last = np.zeros(2)
+        self.counts = Counter()
+        self.tick = 0
+
+    def act(self, scan, sensor, state):
+        c, gp = self.c, self.gp
+        self.tick += 1
+        record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
+                      sub_y=None, clearance_m=None)
+        def stop(reason):
+            self.buffer.clear()
+            self.hold_ticks = 0
+            self.last = np.zeros(2)
+            record["event"] = reason
+            return self.last.copy(), record
+        capturing = norm(state[:2]-self.goal) <= c.tolerance
+        if capturing and abs(self.last[0]) <= c.acceleration*c.dt:
+            # Speed reaches zero within one admissible increment; steering can relax later.
+            self.buffer.clear()
+            self.last[0] = 0.
+            record["event"] = "goal"
+            return self.last.copy(), record
+        scan = np.asarray(scan, float)
+        if scan.ndim != 2 or scan.shape[1] != 3:
+            raise ValueError("scan must have shape (n, 3)")
+        r = norm(scan)
+        scan = scan[np.isfinite(r) & (r > .1) & (r <= c.range_max)]
+        if len(scan) < 10:
+            return stop("insufficient_scan")
+        world = to_world(scan, sensor)
+        first = gp.anchor is None
+        if not first:
+            score, predicted, trusted = gp.observe(world)
+            record["kl"] = score
+        update = first or self.mode != "adaptive" or record["kl"] > c.kl_threshold
+        if update:
+            gp.fit(world, sensor, self.tick)
+            _, predicted, trusted = gp.observe(world)
+            self.counts["gp_updates"] += 1
+            record["gp_update"] = 1
+        terrain = LocalTerrain(world, predicted, trusted, state, c)
+        if capturing:
+            reason = "goal_braking"
+            self.buffer.clear()
+            self.active_goal = self.goal.copy()
+            control = self.last.copy()
+            control[0] -= np.sign(control[0])*c.acceleration*c.dt
+            self.buffer.append(control)
+        elif self.mode == "adaptive" and c.schedule == "paper" and not update and not self.buffer:
+            # Eq. 14, corrected to index Nc-1. Never extend the hold past Np.
+            if self.active_goal is not None and norm(state[:2]-self.active_goal) <= c.terminal_radius:
+                return stop("terminal_hold")
+            if self.hold_ticks <= 0:
+                return stop("horizon_expired")
+            self.hold_ticks -= 1
+            self.buffer.append(self.held_input.copy())
+            reason = "paper_hold"
+        elif update or not self.buffer:
+            reason = "initial" if first else ("update" if update else "buffer_expired")
+            self.buffer.clear()
+            target = subgoal(state, self.goal, self.active_goal, terrain, c)
+            if target is None:
+                return stop("no_feasible_subgoal")
+            self.active_goal = target
+            if self.mode == "pid":
+                self.buffer.append(self.pid.command(state, target, self.last, c))
+            else:
+                self.counts["solver_calls"] += 1
+                record["solve"] = 1
+                controls = solve_nmpc(state, target, self.last, terrain, c)
+                if controls is None:
+                    self.counts["solver_failures"] += 1
+                    return stop("infeasible_nmpc")
+                self.buffer.extend(controls[:c.reuse_ticks])
+                self.held_input = controls[c.reuse_ticks-1].copy()
+                self.hold_ticks = c.horizon-c.reuse_ticks
+        else:
+            reason = "reuse"
+
+        record["sub_x"], record["sub_y"] = self.active_goal
+        control = self.buffer.popleft()
+        nxt = step(state, control, c)
+        # Recheck the entire next move against this tick's scan, including on reuse.
+        samples = np.linspace(state[:2], nxt[:2], 5)
+        margin = np.min(terrain.margins(samples))
+        record["clearance_m"] = float(margin+c.clearance)
+        lat = abs(control[0]**2*np.tan(control[1])/c.wheelbase)
+        if margin < norm(nxt[:2]-state[:2])/8 or lat > c.lateral_accel+1e-5:
+            return stop("motion_rejected")
+        record["event"] = reason
+        if reason in ("reuse", "paper_hold"):
+            self.counts["reused_commands"] += 1
+        self.last = control.copy()
+        return control, record
+
+
+MOVING = ("initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
+
+
+def simulate(scene, mode, seed, ticks, goal, c):
+    sim = SyntheticLidar(scene, seed, c)
+    nav = Navigator(goal, mode, c)
+    state = np.zeros(3)
+    rows = []
+    status = "tick_limit"
+    for _ in range(ticks):
+        scan, sensor = sim.scan(state)
+        start = time.perf_counter()
+        u, row = nav.act(scan, sensor, state)
+        elapsed = 1000*(time.perf_counter()-start)
+        row.update(x=state[0], y=state[1], yaw=state[2], speed=u[0], steer=u[1], compute_ms=elapsed)
+        rows.append(row)
+        if row["event"] not in MOVING:
+            status = row["event"]
+            break
+        state = step(state, u, c)
+    summary = dict(scene=scene, mode=mode, status=status, ticks=len(rows),
+                   sim_seconds=sum(r["event"] in MOVING
+                                   for r in rows)*c.dt,
+                   final_xy=state[:2].tolist(), goal_error_m=float(norm(goal-state[:2])),
+                   path_m=float(sum(abs(r["speed"])*c.dt for r in rows)),
+                   gp_updates=nav.counts["gp_updates"], solver_calls=nav.counts["solver_calls"],
+                   solver_failures=nav.counts["solver_failures"],
+                   reused_commands=nav.counts["reused_commands"],
+                   mean_compute_ms=float(np.mean([r["compute_ms"] for r in rows])))
+    return summary, rows
+
+
+def carla_run(host, port, role, mode, ticks, goal, c):
+    """Run on a dedicated, already loaded CARLA world with a stationary ego vehicle."""
+    import queue
+    try:
+        import carla
+    except ImportError as exc:
+        raise SystemExit("Install the Python client matching your CARLA server.") from exc
+
+    client = carla.Client(host, port)
+    client.set_timeout(10.)
+    world = client.get_world()
+    matches = [a for a in world.get_actors().filter("vehicle.*")
+               if a.attributes.get("role_name") == role]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one vehicle with role {role!r}; found {len(matches)}.")
+    vehicle = matches[0]
+    if vehicle.get_velocity().length() > .2:
+        raise ValueError("Start the CARLA experiment with the ego vehicle stationary.")
+    # Use the actual bounding box to avoid checking a demo footprint on a larger car.
+    box = vehicle.bounding_box
+    wheels = vehicle.get_physics_control().wheels
+    if len(wheels) != 4:
+        raise ValueError("This adapter expects a four-wheel Ackermann vehicle.")
+    local_from_world = np.asarray(vehicle.get_transform().get_inverse_matrix())
+    wheel_xyz = np.array([[w.position.x, w.position.y, w.position.z] for w in wheels])*.01
+    wheel_local = wheel_xyz @ local_from_world[:3, :3].T + local_from_world[:3, 3]
+    measured_base = float(np.ptp(wheel_local[:, 0]))
+    if measured_base <= .3 or measured_base > 2*box.extent.x:
+        raise ValueError("CARLA wheel coordinates did not give a plausible wheelbase.")
+    c = replace(c, wheelbase=measured_base, width=2*(box.extent.y + abs(box.location.y)),
+                length=2*(box.extent.x + abs(box.location.x)))
+    nav = Navigator(goal, mode, c)
+    original = world.get_settings()
+    settings = world.get_settings()
+    settings.synchronous_mode = True
+    settings.fixed_delta_seconds = c.dt/5
+    sensor = None
+    rows = []
+    distance = 0.
+    last_xy = None
+    status = "tick_limit"
+    try:
+        world.apply_settings(settings)
+        bp = world.get_blueprint_library().find("sensor.lidar.ray_cast")
+        for name, value in {"channels":128, "points_per_second":100000, "range":c.range_max,
+                            "rotation_frequency":25, "upper_fov":10., "lower_fov":-85.,
+                            "sensor_tick":0.}.items():
+            bp.set_attribute(name, str(value))
+        mount = carla.Transform(carla.Location(z=c.sensor_height))
+        sensor = world.spawn_actor(bp, mount, attach_to=vehicle)
+        packets = queue.Queue()
+        sensor.listen(packets.put)
+        recent = deque(maxlen=2)
+        for tick in range(ticks):
+            # Five 20 ms physics ticks per control decision. Register the last two half spins.
+            for _ in range(5):
+                frame = world.tick()
+                packet = packets.get(timeout=5.)
+                while packet.frame < frame:
+                    packet = packets.get(timeout=5.)
+                if packet.frame != frame:
+                    raise RuntimeError("CARLA sensor frame mismatch; check for another tick client.")
+                pts = np.frombuffer(packet.raw_data, dtype=np.float32).reshape(-1, 4)[:, :3]
+                matrix = np.asarray(packet.transform.get_matrix())
+                recent.append(pts @ matrix[:3, :3].T + matrix[:3, 3])
+            measured = vehicle.get_transform()
+            xy = [measured.location.x, measured.location.y]
+            state = np.array([*xy, math.radians(measured.rotation.yaw)])
+            pose = np.r_[matrix[:3, 3], math.radians(packet.transform.rotation.yaw)]
+            if last_xy is not None:
+                distance += norm(state[:2]-last_xy)
+            last_xy = state[:2].copy()
+            scan = to_sensor(np.vstack(recent), pose)
+            start = time.perf_counter()
+            u, row = nav.act(scan, pose, state)
+            row.update(x=state[0], y=state[1], yaw=state[2], speed=u[0], steer=u[1],
+                       compute_ms=1000*(time.perf_counter()-start))
+            rows.append(row)
+            if row["event"] not in MOVING:
+                status = row["event"]
+                break
+            vehicle.apply_ackermann_control(carla.VehicleAckermannControl(
+                steer=float(u[1]), speed=float(u[0]), steer_speed=c.steer_rate))
+    finally:
+        try:
+            vehicle.apply_control(carla.VehicleControl(brake=1.))
+            world.tick()
+        finally:
+            try:
+                if sensor is not None:
+                    sensor.stop()
+                    sensor.destroy()
+            finally:
+                world.apply_settings(original)
+    return dict(scene=world.get_map().name, mode=mode, status=status, ticks=len(rows),
+                sim_seconds=c.dt*len(rows), final_xy=last_xy.tolist(), path_m=float(distance),
+                goal_error_m=float(norm(last_xy-goal)), gp_updates=nav.counts["gp_updates"],
+                solver_calls=nav.counts["solver_calls"], solver_failures=nav.counts["solver_failures"],
+                reused_commands=nav.counts["reused_commands"],
+                mean_compute_ms=float(np.mean([r["compute_ms"] for r in rows]))), rows
+
+
+def self_test():
+    c = Config()
+    s = np.array([2., 1., 1.])
+    assert np.allclose(step(s, [0., .5], c), s)
+    assert np.allclose(step(np.array([0., 0., np.pi/2]), [2., 0.], c), [0., .2, np.pi/2])
+    controls = np.tile([2., .3], (8, 1))
+    states = rollout(s, controls, c)
+    for expected in states:
+        s = step(s, controls[0], c)
+        assert np.allclose(s, expected)
+    sim = SyntheticLidar("flat", 0, c)
+    state = np.zeros(3)
+    scan, sensor = sim.scan(state)
+    cloud = to_world(scan, sensor)
+    assert np.allclose(to_sensor(cloud, sensor), scan)
+    gp = SparseTerrainGP(c)
+    gp.fit(cloud, sensor, 1)
+    score, pred, trusted = gp.observe(cloud)
+    shifted = sensor.copy()
+    shifted[0] += .4
+    shifted[3] += .6
+    assert np.isclose(score, gp.observe(to_world(to_sensor(cloud, shifted), shifted))[0])
+    assert gp.observe(to_world(scan*.6, sensor))[0] > score
+    assert len(gp.inducing) <= c.inducing_max
+    # With all training locations inducing, a Gaussian variational GP matches dense GPR.
+    small = SparseTerrainGP(c)
+    sample = cloud[::240]
+    small.fit(sample, sensor, 1)
+    angles, radii = spherical(to_sensor(sample, sensor))
+    K = small.kernel(angles, angles)
+    prior = small.prior(angles) + small.bias
+    noisy = K+c.noise**2*np.eye(len(K))
+    expected_mean = prior + K @ np.linalg.solve(noisy, c.range_max-radii-prior)
+    expected_var = np.diag(K-K @ np.linalg.solve(noisy, K))
+    mu, var = small.predict(angles)
+    assert np.allclose(mu, expected_mean, atol=1e-4)
+    assert np.allclose(var, expected_var, atol=1e-5)
+    field = LocalTerrain(cloud, pred, trusted, state, c)
+    assert field.path(state[:2], np.array([3., 0.])) is not None
+    keep = ~((cloud[:, 0] > 1.5) & (cloud[:, 0] < 4.0))
+    hole = LocalTerrain(cloud[keep], pred[keep], trusted[keep], state, c)
+    assert hole.path(state[:2], np.array([5., 0.])) is None
+    nav = Navigator([15., 0.], "adaptive", c)
+    u, record = nav.act(np.empty((0, 3)), sensor, state)
+    assert record["event"] == "insufficient_scan" and not np.any(u)
+    print("PASS: dynamics, coordinate frames, sparse posterior, KL direction response, "
+          "footprint corridor, unknown gap, empty scan.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle"], default="rolling")
+    parser.add_argument("--mode", choices=["adaptive", "continuous", "pid", "compare"], default="adaptive")
+    parser.add_argument("--schedule", choices=["guarded", "paper"], default="guarded",
+                        help="Replan on buffer exhaustion, or use a bounded Eq. 14 hold")
+    parser.add_argument("--goal", type=float, nargs=2, default=[16., 2.], metavar=("X","Y"))
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--ticks", type=int, default=200)
+    parser.add_argument("--kl", type=float, default=Config.kl_threshold)
+    parser.add_argument("--tolerance", type=float, default=Config.tolerance)
+    parser.add_argument("--output", type=Path, help="Directory for per-tick CSV and summary JSON")
+    parser.add_argument("--plot", action="store_true", help="Write a path and KL plot under --output")
+    parser.add_argument("--carla-host", help="Connect to a dedicated CARLA simulation server")
+    parser.add_argument("--carla-port", type=int, default=2000)
+    parser.add_argument("--ego-role", default="hero")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.ticks < 1 or not np.isfinite([args.kl, args.tolerance, *args.goal]).all() or args.kl < 0 or args.tolerance <= 0:
+        parser.error("use finite coordinates, ticks >= 1, KL >= 0 and tolerance > 0")
+    if args.carla_host and args.mode == "compare":
+        parser.error("reset the CARLA world to the same start before each individual mode")
+    if args.plot and args.output is None:
+        parser.error("--plot requires --output")
+    if args.self_test:
+        self_test()
+        return
+    c = replace(Config(), kl_threshold=args.kl, tolerance=args.tolerance, schedule=args.schedule)
+    modes = ("adaptive", "continuous", "pid") if args.mode == "compare" else (args.mode,)
+    if args.output:
+        args.output.mkdir(parents=True, exist_ok=True)
+    for mode in modes:
+        if args.carla_host:
+            summary, rows = carla_run(args.carla_host, args.carla_port, args.ego_role, mode,
+                                      args.ticks, np.array(args.goal), c)
+        else:
+            summary, rows = simulate(args.scene, mode, args.seed, args.ticks, np.array(args.goal), c)
+        print(json.dumps(summary, indent=2), flush=True)
+        if args.output:
+            stem = f"{'carla' if args.carla_host else args.scene}_{mode}"
+            (args.output/f"{stem}.json").write_text(json.dumps(summary, indent=2)+"\n")
+            with (args.output/f"{stem}.csv").open("w", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=rows[0])
+                writer.writeheader()
+                writer.writerows(rows)
+            if args.plot:
+                import matplotlib
+                matplotlib.use("Agg")
+                import matplotlib.pyplot as plt
+                fig, (ax, kl) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
+                ax.plot([r["x"] for r in rows], [r["y"] for r in rows], label="robot")
+                ax.scatter(*args.goal, marker="*", label="goal")
+                ax.set(xlabel="World x (m)", ylabel="World y (m)", aspect="equal")
+                ax.legend()
+                kl.plot([r["tick"] for r in rows], [r["kl"] for r in rows])
+                kl.axhline(c.kl_threshold, ls="--", color="gray", label="KL threshold")
+                kl.set(xlabel="Control tick", ylabel="Mean forward KL (nats)")
+                kl.legend()
+                fig.savefig(args.output/f"{stem}.png", dpi=140)
+                plt.close(fig)
+
+
+if __name__ == "__main__":
+    with threadpool_limits(limits=1):
+        main()
