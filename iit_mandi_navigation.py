@@ -5,6 +5,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 import time
 from collections import Counter, deque
 from dataclasses import dataclass, replace
@@ -102,15 +103,168 @@ def step(state, control, c):
     return state + [c.dt * speed * np.cos(mid), c.dt * speed * np.sin(mid), dyaw]
 
 
+# Arena geometry and public coordinates are in miniature metres. The navigation
+# algorithm uses the same reference units as the full-size synthetic experiments.
+ARENA_SCALE = 30.
+ARENA_SIZE = 2.
+ARENA_KL = 375.  # Rounded above ten stationary / 5 mm calibration pairs (seed 7001).
+# (gate x, gap midpoint y, gap width) in course coordinates, before rotation.
+ARENA_LAYOUTS = (
+    ("High saddle", ((.80, 1.11, .57), (1.28, 1.05, .60))),
+    ("Offset pass", ((.71, .94, .54), (1.27, 1.15, .58))),
+    ("Three narrows", ((.67, 1.06, .56), (1.01, .97, .53), (1.39, 1.08, .59))),
+    ("Low traverse", ((.86, .85, .56), (1.34, .90, .55))),
+    ("Wide approach", ((.70, 1.02, .68), (1.22, .85, .54))),
+    ("Switching banks", ((.72, 1.14, .56), (1.37, .87, .58))),
+    ("Tapered valley", ((.68, .93, .67), (1.03, 1.03, .60), (1.38, 1.10, .53))),
+    ("Ridge gap", ((.98, 1.14, .50),)),
+    ("Low saddle", ((.81, .88, .53), (1.30, 1.03, .61))),
+    ("Rolling chicane", ((.69, 1.08, .55), (1.05, .92, .56), (1.39, .99, .54))),
+)
+
+
+class MiniArena:
+    """Finite height field for the simulated sensor and offline evaluation only."""
+    def __init__(self, number):
+        self.number = number
+        self.name, self.gates = ARENA_LAYOUTS[number-1]
+        self.turns = (number-1) % 4
+        rng = np.random.default_rng(48100 + number)
+        self.hills = [(rng.uniform(.35, 1.65), rng.uniform(.65, 1.35),
+                       rng.uniform(.026, .047), rng.uniform(.31, .48)) for _ in range(2)]
+        self.phase = rng.uniform(-np.pi, np.pi)
+        self.ditches = []
+        for x, mid, gap in self.gates:
+            for bottom, top in ((0., mid-gap/2), (mid+gap/2, ARENA_SIZE)):
+                half = rng.uniform(.045, .070)
+                self.ditches.append((x-half, x+half, bottom, top, rng.uniform(.072, .10)))
+
+    def rotate(self, x, y, turns):
+        for _ in range(turns % 4):
+            x, y = ARENA_SIZE-y, x
+        return x, y
+
+    def height(self, x, y):
+        x, y = self.rotate(x, y, -self.turns)
+        h = .012*np.sin(4*x+self.phase)*np.cos(3*y)
+        for cx, cy, peak, width in self.hills:
+            h = h + peak*np.exp(-((x-cx)**2+(y-cy)**2)/(2*width**2))
+        for left, right, bottom, top, depth in self.ditches:
+            h = h - depth*((x >= left) & (x <= right) & (y >= bottom) & (y <= top))
+        return np.where((x >= 0) & (x <= ARENA_SIZE) & (y >= 0) & (y <= ARENA_SIZE), h, -np.inf)
+
+    def endpoints(self, seed):
+        # Fixed spawn zones leave clearance for the entire body and exclude trivial trips.
+        rng = np.random.default_rng([seed, self.number, 7901])
+        a = self.rotate(rng.uniform(.23, .34), rng.uniform(.92, 1.08), self.turns)
+        b = self.rotate(rng.uniform(1.67, 1.77), rng.uniform(.92, 1.08), self.turns)
+        return np.array(a), np.array(b)
+
+    def clearance(self, xy):
+        x, y = self.rotate(*np.asarray(xy).T, -self.turns)
+        distance = np.minimum.reduce([x, y, ARENA_SIZE-x, ARENA_SIZE-y])
+        for left, right, bottom, top, _ in self.ditches:
+            dx = np.maximum(np.maximum(left-x, x-right), 0.)
+            dy = np.maximum(np.maximum(bottom-y, y-top), 0.)
+            distance = np.minimum(distance, np.hypot(dx, dy))
+        return distance
+
+    def validate(self, start, goal, c):
+        # A sampled geometric witness through the gap centres. Never sent to the navigator.
+        points = [start, *(self.rotate(x, mid, self.turns) for x, mid, _ in self.gates), goal]
+        path = np.vstack([np.linspace(a, b, 301) for a, b in zip(points, points[1:])])
+        spacing = np.max(norm(np.diff(path, axis=0)))
+        radius = .5*math.hypot(c.width, c.length)/ARENA_SCALE
+        clearance = float(np.min(self.clearance(path)) - radius - .5*spacing)
+        slope_bound = .012*5 + sum(peak/(width*math.sqrt(math.e)) for _, _, peak, width in self.hills)
+        distance = float(norm(goal-start))
+        if not (c.tolerance/ARENA_SCALE < distance < 2. and clearance >= c.clearance/ARENA_SCALE
+                and math.atan(slope_bound) < min(c.pitch_max, c.roll_max)
+                and min(d[-1] for d in self.ditches) > c.step_max/ARENA_SCALE):
+            raise ValueError(f"arena {self.number}: endpoint or terrain validation failed")
+        return dict(map_id=self.number, name=self.name, start_xy_m=start.tolist(), goal_xy_m=goal.tolist(),
+                    separation_m=distance, min_gap_m=min(g[2] for g in self.gates),
+                    witness_footprint_clearance_m=clearance, smooth_slope_bound_deg=math.degrees(math.atan(slope_bound)))
+
+    def draw(self, ax):
+        axes = np.linspace(0., ARENA_SIZE, 201)
+        x, y = np.meshgrid(axes, axes)
+        img = ax.pcolormesh(x, y, self.height(x, y), shading="auto", cmap="terrain", vmin=-.10, vmax=.16)
+        ax.set(aspect="equal", xlim=(0., ARENA_SIZE), ylim=(0., ARENA_SIZE))
+        return img
+
+
+def calibration_probe(arena, start, goal):
+    """Freeze the initial model and measure repeat and displaced scans on the same terrain."""
+    c = Config()
+    lidar = SyntheticLidar(arena, 101, c)
+    direction = (goal-start)/norm(goal-start)
+    state = np.r_[start*ARENA_SCALE, np.arctan2(*direction[::-1])]
+    scan, pose = lidar.scan(state)
+    gp = SparseTerrainGP(c)
+    gp.fit(to_world(scan, pose), pose, 1)
+    scores = []
+    for travel in (0., .005, .10, .20):
+        moved = state + np.r_[travel*ARENA_SCALE*direction, 0.]
+        scan, pose = lidar.scan(moved)
+        scores.append(gp.observe(to_world(scan, pose))[0])
+    return scores
+
+
+def inspect_arenas(seed, output, plot, calibrate=False):
+    configs = []
+    if plot:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, axes = plt.subplots(2, 5, figsize=(15, 6.6), layout="constrained")
+    for i in range(1, len(ARENA_LAYOUTS)+1):
+        arena = MiniArena(i)
+        start, goal = arena.endpoints(seed)
+        configs.append(arena.validate(start, goal, Config()))
+        if calibrate:
+            configs[-1]["frozen_model_kl"] = calibration_probe(arena, start, goal)
+        if plot:
+            ax = axes.flat[i-1]
+            img = arena.draw(ax)
+            ax.scatter(*start, marker="o", color="cyan", edgecolors="black")
+            ax.scatter(*goal, marker="*", s=85, color="gold", edgecolors="black")
+            ax.set_title(f"{i}. {arena.name}")
+    result = dict(arena_seed=seed, side_m=ARENA_SIZE, maps=configs)
+    if calibrate:
+        samples = np.array([item["frozen_model_kl"] for item in configs])
+        result.update(calibration_offsets_m=[0., .005, .10, .20], sensor_seed=101,
+                      nominal_max=float(samples[:, :2].max()),
+                      suggested_kl=25*math.ceil(samples[:, :2].max()/25),
+                      default_kl=ARENA_KL,
+                      triggers_by_offset=(samples > ARENA_KL).sum(axis=0).tolist())
+    report = json.dumps(result, indent=2)
+    print(report)
+    if output:
+        output.mkdir(parents=True, exist_ok=True)
+        (output/"terrain_maps.json").write_text(report+"\n")
+    if plot:
+        fig.suptitle("2 m × 2 m terrain maps   •   circle = start   ★ = goal")
+        fig.colorbar(img, ax=axes, shrink=.8, label="Surface height (m)")
+        fig.savefig(output/"terrain_maps.png", dpi=140)
+        plt.close(fig)
+
+
 class SyntheticLidar:
     """First intersection with a height field. Only this simulator sees the terrain function."""
     def __init__(self, scene, seed, c):
         self.scene, self.rng, self.c = scene, np.random.default_rng(seed), c
-        az, el = np.meshgrid(np.linspace(-np.pi, np.pi, 128, endpoint=False),
-                             -np.arctan2(c.sensor_height, np.linspace(.15, 18., 40)))
+        mini = isinstance(scene, MiniArena)
+        elevations = -np.arctan2(c.sensor_height, np.linspace(.15, 18., 72 if mini else 40))
+        if mini:
+            # Shallow and upward beams see beyond a rising approach or an intervening crest.
+            elevations = np.r_[elevations, np.linspace(elevations[-1], np.deg2rad(8), 60)[1:]]
+        az, el = np.meshgrid(np.linspace(-np.pi, np.pi, 192 if mini else 128, endpoint=False), elevations)
         self.az, self.el = az.ravel(), el.ravel()
 
     def height(self, x, y):
+        if isinstance(self.scene, MiniArena):
+            return ARENA_SCALE*self.scene.height(x/ARENA_SCALE, y/ARENA_SCALE)
         h = .05 * x + .09 * np.sin(.35 * x) * np.cos(.25 * y)
         if self.scene == "flat":
             return np.zeros_like(x)
@@ -136,6 +290,12 @@ class SyntheticLidar:
                                 np.sin(self.el)))
         active = np.arange(len(dirs))
         hits = np.full(len(dirs), np.nan)
+        if isinstance(self.scene, MiniArena):
+            with np.errstate(divide="ignore"):
+                far_side = np.where(dirs[:, :2] > 0., ARENA_SIZE*ARENA_SCALE, 0.)
+                axis_exit = np.divide(far_side-sensor[:2], dirs[:, :2],
+                                      out=np.full_like(dirs[:, :2], np.inf), where=dirs[:, :2] != 0.)
+            exit_range = axis_exit.min(axis=1)
         increment = .35
         for upper in np.arange(increment, self.c.range_max + increment, increment):
             upper = min(upper, self.c.range_max)
@@ -150,7 +310,11 @@ class SyntheticLidar:
                     above = p[:, 2] > self.height(p[:, 0], p[:, 1])
                     lo, hi = np.where(above, mid, lo), np.where(above, hi, mid)
                 hits[ids] = .5 * (lo+hi)
-            active = active[~hit]
+            keep = ~hit
+            if isinstance(self.scene, MiniArena):
+                # Rays leaving the convex arena cannot return.
+                keep &= upper <= exit_range[active]
+            active = active[keep]
             if not len(active):
                 break
         valid = np.isfinite(hits)
@@ -775,10 +939,10 @@ class Navigator:
 MOVING = ("route_invalidated", "begin_retreat", "backtrack", "decision_reached", "initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
 
 
-def simulate(scene, mode, seed, ticks, goal, c):
+def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
     sim = SyntheticLidar(scene, seed, c)
     nav = Navigator(goal, mode, c)
-    state = np.zeros(3)
+    state = np.zeros(3) if start_state is None else start_state.copy()
     rows = []
     status = "tick_limit"
     for _ in range(ticks):
@@ -805,6 +969,27 @@ def simulate(scene, mode, seed, ticks, goal, c):
         summary.update(retreats=sum(r["event"]=="begin_retreat" for r in rows),
                        rerankings=sum(r["route_event"]=="reranked_after_retreat" for r in rows),
                        reverse_m=float(sum(max(0.,-r["speed"])*c.dt for r in rows)))
+    if isinstance(scene, MiniArena):
+        # Evaluate geometry after control has finished and convert logs to miniature SI units.
+        xy = np.array([[r["x"], r["y"]] for r in rows] + [state[:2].tolist()])/ARENA_SCALE
+        gaps = norm(np.diff(xy, axis=0))
+        body = .5*math.hypot(c.width, c.length)/ARENA_SCALE
+        clearance = np.min(scene.clearance(xy)) - body - .5*gaps.max()
+        scores = [r["kl"] for r in rows if r["kl"] is not None]
+        summary.update(scene=f"map-{scene.number:02d}", footprint_clearance_lower_bound_m=float(clearance),
+                       required_clearance_m=c.clearance/ARENA_SCALE,
+                       kl_threshold=c.kl_threshold, kl_above_threshold=sum(v > c.kl_threshold for v in scores),
+                       observed_kl_max=max(scores, default=None), scale_ratio=ARENA_SCALE,
+                       goal_tolerance_m=c.tolerance/ARENA_SCALE)
+        summary["final_xy"] = xy[-1].tolist()
+        for key in ("goal_error_m", "path_m", "reverse_m"):
+            if key in summary:
+                summary[key] /= ARENA_SCALE
+        for r in rows:
+            for key in ("x", "y", "speed", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
+                        "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
+                if r.get(key) is not None:
+                    r[key] /= ARENA_SCALE
     return summary, rows
 
 
@@ -912,6 +1097,15 @@ def carla_run(host, port, role, mode, ticks, goal, c):
 
 def self_test():
     c = Config()
+    for number in range(1, 11):
+        arena = MiniArena(number)
+        for seed in (0, 7, 2026):
+            start, goal = arena.endpoints(seed)
+            arena.validate(start, goal, c)
+            assert np.array_equal(start, MiniArena(number).endpoints(seed)[0])
+        assert not np.array_equal(start, arena.endpoints(7)[0])
+        assert not np.isfinite(arena.height(-.1, .5))
+    print("PASS: ten bounded terrain maps, seeded endpoints and footprint-clear passages.")
     s = np.array([2., 1., 1.])
     assert np.allclose(step(s, [0., .5], c), s)
     assert np.allclose(step(np.array([0., 0., np.pi/2]), [2., 0.], c), [0., .2, np.pi/2])
@@ -984,18 +1178,23 @@ def self_test():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle", "ditch-passage", "dead-end"], default="rolling")
+    parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle", "ditch-passage", "dead-end"])
+    parser.add_argument("--map", choices=["random", *(str(i) for i in range(1, 11))],
+                        help="2 m arena: random (default) or fixed map number 1..10")
+    parser.add_argument("--map-seed", type=int, help="Replay map selection and random endpoints")
+    parser.add_argument("--terrain-only", action="store_true", help="Generate and validate all ten arenas without driving")
+    parser.add_argument("--calibrate-kl", action="store_true", help="With --terrain-only, score repeat and displaced scans")
     parser.add_argument("--mode", choices=["adaptive", "continuous", "pid", "compare"], default="adaptive")
-    parser.add_argument("--recovery", action="store_true", help="Use scan-ranked arcs and decision-point backtracking")
+    parser.add_argument("--recovery", action=argparse.BooleanOptionalAction, default=None, help="Use scan-ranked arcs and decision-point backtracking")
     parser.add_argument("--schedule", choices=["guarded", "paper"], default="guarded",
                         help="Replan on buffer exhaustion, or use a bounded Eq. 14 hold")
-    parser.add_argument("--lookahead", type=float, default=Config.route_lookahead,
+    parser.add_argument("--lookahead", type=float, default=None,
                         help="Maximum local recovery preview distance in metres")
     parser.add_argument("--goal", type=float, nargs=2, default=None, metavar=("X","Y"))
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--ticks", type=int, help="Tick limit (500 for dead-end, 200 otherwise)")
-    parser.add_argument("--kl", type=float, default=Config.kl_threshold)
-    parser.add_argument("--tolerance", type=float, default=Config.tolerance)
+    parser.add_argument("--ticks", type=int, help="Tick limit (500 for miniature maps and dead-end, 200 otherwise)")
+    parser.add_argument("--kl", type=float, default=None, help="Mean forward KL threshold (arenas 375, full-size demo 5)")
+    parser.add_argument("--tolerance", type=float, default=None)
     parser.add_argument("--output", type=Path, help="Directory for per-tick CSV and summary JSON")
     parser.add_argument("--plot", action="store_true", help="Write a path and KL plot under --output")
     parser.add_argument("--carla-host", help="Connect to a dedicated CARLA simulation server")
@@ -1003,24 +1202,63 @@ def main():
     parser.add_argument("--ego-role", default="hero")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
-    if args.ticks is None:
-        args.ticks = 500 if args.scene == "dead-end" else 200
-    if args.goal is None:
-        args.goal = {"ditch-passage":[30., 0.], "dead-end":[49., 0.]}.get(args.scene, [16., 2.])
-    if not np.isfinite(args.lookahead) or not Config.stride_limit <= args.lookahead <= Config.range_max:
-        parser.error("--lookahead must be between the local stride and sensor range")
-    if args.recovery and args.schedule == "paper":
-        parser.error("--recovery uses the guarded schedule")
-    if args.ticks < 1 or not np.isfinite([args.kl, args.tolerance, *args.goal]).all() or args.kl < 0 or args.tolerance <= 0:
-        parser.error("use finite coordinates, ticks >= 1, KL >= 0 and tolerance > 0")
-    if args.carla_host and args.mode == "compare":
-        parser.error("reset the CARLA world to the same start before each individual mode")
     if args.plot and args.output is None:
         parser.error("--plot requires --output")
+    if args.seed < 0 or (args.map_seed is not None and args.map_seed < 0):
+        parser.error("seeds must be nonnegative")
     if args.self_test:
         self_test()
         return
-    c = replace(Config(), kl_threshold=args.kl, tolerance=args.tolerance, schedule=args.schedule, recovery=args.recovery, route_lookahead=args.lookahead)
+    if (args.map is not None or args.map_seed is not None or args.terrain_only) and (
+            args.scene is not None or args.carla_host or args.goal is not None):
+        parser.error("map experiments draw their own endpoints; use --scene or --carla-host separately")
+    if args.calibrate_kl and not args.terrain_only:
+        parser.error("--calibrate-kl requires --terrain-only")
+    if args.terrain_only and args.map is not None:
+        parser.error("--terrain-only generates all ten maps")
+    arena = None
+    map_info = {}
+    start_state = None
+    scale = 1.
+    if args.scene is None and not args.carla_host and args.goal is None:
+        map_seed = args.map_seed if args.map_seed is not None else int(np.random.SeedSequence().entropy)
+        if args.terrain_only:
+            inspect_arenas(map_seed, args.output, args.plot, args.calibrate_kl)
+            return
+        pick = args.map or "random"
+        number = int(np.random.default_rng(map_seed).integers(1, 11)) if pick == "random" else int(pick)
+        arena = MiniArena(number)
+        start, goal = arena.endpoints(map_seed)
+        scale = ARENA_SCALE
+        start_state = np.r_[start*scale, np.arctan2(*(goal-start)[::-1])]
+        args.goal = goal.tolist()
+        map_info.update(arena_seed=map_seed, sensor_seed=args.seed)
+    args.scene = args.scene or "rolling"
+    if args.ticks is None:
+        args.ticks = 500 if arena or args.scene == "dead-end" else 200
+    if args.goal is None:
+        args.goal = {"ditch-passage":[30., 0.], "dead-end":[49., 0.]}.get(args.scene, [16., 2.])
+    lookahead = Config.route_lookahead if args.lookahead is None else args.lookahead*scale
+    tolerance = Config.tolerance if args.tolerance is None else args.tolerance*scale
+    if not np.isfinite(lookahead) or not Config.stride_limit <= lookahead <= Config.range_max:
+        parser.error(f"--lookahead must be between {Config.stride_limit/scale:g} and {Config.range_max/scale:g} m")
+    recovery = (arena is not None and args.schedule == "guarded") if args.recovery is None else args.recovery
+    if recovery and args.schedule == "paper":
+        parser.error("--recovery uses the guarded schedule")
+    if args.kl is None:
+        args.kl = ARENA_KL if arena else Config.kl_threshold
+    if args.ticks < 1 or not np.isfinite([args.kl, tolerance, *args.goal]).all() or args.kl < 0 or tolerance <= 0:
+        parser.error("use finite coordinates, ticks >= 1, KL >= 0 and tolerance > 0")
+    if args.carla_host and args.mode == "compare":
+        parser.error("reset the CARLA world to the same start before each individual mode")
+    c = replace(Config(), kl_threshold=args.kl, tolerance=tolerance, schedule=args.schedule,
+                recovery=recovery, route_lookahead=lookahead)
+    if arena:
+        if tolerance/scale >= norm(goal-start):
+            parser.error("the capture tolerance already covers this arena's start")
+        map_info.update(arena.validate(start, goal, c))
+        print(f"Map {arena.number}: {arena.name} | arena_seed={map_seed} | sensor_seed={args.seed}"
+              f" | start={start.round(3)} m | goal={goal.round(3)} m", file=sys.stderr, flush=True)
     modes = ("adaptive", "continuous", "pid") if args.mode == "compare" else (args.mode,)
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
@@ -1029,10 +1267,13 @@ def main():
             summary, rows = carla_run(args.carla_host, args.carla_port, args.ego_role, mode,
                                       args.ticks, np.array(args.goal), c)
         else:
-            summary, rows = simulate(args.scene, mode, args.seed, args.ticks, np.array(args.goal), c)
+            summary, rows = simulate(arena or args.scene, mode, args.seed, args.ticks, np.array(args.goal)*scale, c, start_state)
+            summary.update(map_info)
         print(json.dumps(summary, indent=2), flush=True)
         if args.output:
             stem = f"{'carla' if args.carla_host else args.scene}_{mode}"
+            if arena:
+                stem = f"map-{arena.number:02d}_s{map_seed}_lidar{args.seed}_{mode}"
             if c.recovery:
                 stem += "_recovery"
             (args.output/f"{stem}.json").write_text(json.dumps(summary, indent=2)+"\n")
@@ -1046,6 +1287,11 @@ def main():
                 import matplotlib.pyplot as plt
                 fig, (ax, kl) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
                 xy = np.array([[r["x"], r["y"]] for r in rows])
+                if arena:
+                    img = arena.draw(ax)
+                    fig.colorbar(img, ax=ax, label="Surface height (m)", shrink=.75)
+                    ax.scatter(*start, color="cyan", edgecolors="black", label="start")
+                    ax.set_title(f"Map {arena.number}: {arena.name}")
                 if not args.carla_host and args.scene in ("ditch-passage", "dead-end"):
                     # Ground truth is available to the renderer after the experiment.
                     bounds = np.vstack((xy, args.goal))

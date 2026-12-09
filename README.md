@@ -2,7 +2,7 @@
 
 Mapless Navigation of vehicle on unstructured terrain.
 
-A one-file Python implementation of the navigation loop in *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment* by Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar. The default run uses a seeded 2.5D simulator. It works offline after dependency installation. The navigator receives sensor returns, pose and destination. Only the synthetic LiDAR can read the simulated terrain.
+A one-file Python implementation of the navigation loop in *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment* by Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar. The default run selects a random miniature 2.5D arena and reports a seed for replay. It works offline after dependency installation. The navigator receives sensor returns, pose and destination. The navigator has no access to the ground-truth map.
 
 [Ongoing differences from the paper](PAPER_DIFFERENCES.md)
 
@@ -16,11 +16,64 @@ source .venv/bin/activate
 # On Windows PowerShell use .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python iit_mandi_navigation.py --self-test
-python iit_mandi_navigation.py --mode compare --output runs/comparison --plot
+python iit_mandi_navigation.py --scene rolling --mode compare --output runs/comparison --plot
 python iit_mandi_navigation.py --scene ditch --output runs/ditch
 ```
 
-The default starts at (0, 0) facing +x and aims for (16, 2) metres. Use `--goal X Y`, `--ticks N`, `--seed N`, `--scene flat|rolling|obstacle|ditch`, and `--mode adaptive|continuous|pid|compare`. Each summary reports the actual termination reason. `goal` means the commanded speed has reached zero inside the capture radius in the synthetic plant. `tick_limit`, `infeasible_nmpc`, `insufficient_scan`, `motion_rejected`, and `no_feasible_subgoal` are distinct outcomes. Each CSV logs the pre-action state, command, scan KL, update flag, solver call, selected goal, estimated footprint clearance, and wall-clock time spent on navigation. A blank first KL means no posterior existed. JSON also counts reused commands and solver failures. Reusing an output directory overwrites files for the same scene/mode.
+The full-size rolling scene starts at (0, 0) facing +x and aims for (16, 2) metres. Use `--goal X Y`, `--ticks N`, `--seed N`, `--scene flat|rolling|obstacle|ditch`, and `--mode adaptive|continuous|pid|compare`. Each summary reports the actual termination reason. `goal` means the commanded speed has reached zero inside the capture radius in the synthetic plant. `tick_limit`, `infeasible_nmpc`, `insufficient_scan`, `motion_rejected`, and `no_feasible_subgoal` are distinct outcomes. Each CSV logs the pre-action state, command, scan KL, update flag, solver call, selected goal, estimated footprint clearance, and wall-clock time spent on navigation. A blank first KL means no posterior existed. JSON also counts reused commands and solver failures. Reusing an output directory overwrites files for the same scene/mode.
+
+## Ten miniature terrain maps
+
+The default simulation chooses one of ten fixed 2 m × 2 m height fields uniformly, draws a start and goal from clear approach zones at opposite ends, points the vehicle toward its goal and starts it at rest. A map number fixes the geometry. The map seed fixes the endpoints on that map and the random map draw. The separate LiDAR noise seed defaults to 7. Comparison mode gives every controller the same draw.
+
+```sh
+# Generate the ten terrains and check their geometry before running a controller.
+python iit_mandi_navigation.py --terrain-only --map-seed 7 --output runs/terrain --plot
+# Pick a random map and drive. The JSON summary includes the map number and arena_seed.
+python iit_mandi_navigation.py --output runs/random --plot
+# Repeat a particular map, endpoints and sensor noise.
+python iit_mandi_navigation.py --map 3 --map-seed 7 --seed 7 --output runs/map3 --plot
+# Reproduce the miniature KL calibration.
+python iit_mandi_navigation.py --terrain-only --calibrate-kl --map-seed 7001 --output runs/calibration
+```
+
+![Ten miniature height fields with seed-7 start and goal markers](docs/terrain_maps.png)
+
+Open `terrain_maps.png` for all ten height fields. The blue dot marks the start and the star marks the goal. Each course has smooth hills, a rolling surface, and one to three narrow crossings between rectangular ditches. The JSON reports the actual endpoint separation, minimum opening width, a slope bound on smooth ground, and the clearance along a geometric reference through the openings. Only the simulated sensor, renderer and independent evaluator can access the terrain geometry. The planner receives scans and a destination. A drivable opening can still be rejected when the scan provides insufficient support.
+
+| Initial setting | Miniature arena value |
+|---|---:|
+| Body, wheelbase | 15 × 6 cm, 12.69 cm |
+| Goal capture radius, required footprint clearance | 3.33 cm, 5 cm |
+| Maximum permitted vertical step, generated ditch depth | 3.33 cm, 7.2–10 cm |
+| Pitch and roll limits | 28.65° each |
+| Sensor height, range ceiling, local grid spacing | 6 cm, 2 m, 1.5 cm |
+| Local stride, maximum route preview | 12 cm, 40 cm |
+| Sample interval, horizon, maximum forward speed | 0.1 s, 15 ticks, 0.333 m/s |
+| Default controller, perception trigger | Adaptive NMPC with recovery, mean forward KL > 375 nats |
+
+The simulator converts miniature lengths to the controller's reference units by multiplying by 30 and converts positions, speeds and distances back for the CSV, JSON and plots. Angles, time and KL stay in their original units. This preserves the existing numerical model and relative length scales. The simulations use an idealized bicycle and 3D LiDAR. A physical robot needs its own dimensions, sensor model and motion calibration. `--lookahead` and `--tolerance` take miniature metres on these maps. `--no-recovery` selects the base planner. `--scene rolling` selects the original full-size experiment.
+
+The KL threshold controls when the GP refits. Every motion is still checked on the latest scan. For the calibration, fit at the start of each map, freeze that model and score new scans at 0, 0.005, 0.10 and 0.20 m forward, with sensor seed 101. With endpoint seed 7001 the largest score at the first two offsets was 353.38 nats. Rounding up to the next multiple of 25 gives 375. At that threshold the counts of triggers out of ten were 0, 0, 1 and 7. These observations measure sensitivity to viewpoint change on these fixtures. Ditch detection and generalization to another sensor need separate tests.
+
+Repeating the probe with endpoint seed 7002 gave the same trigger counts and a nominal maximum of 345.61 nats. The two probes reuse the ten geometries.
+
+### Miniature navigation results
+
+One adaptive recovery run on every map with map seed 7 and sensor seed 7. Clearance is a conservative post-run lower bound from the vehicle footprint to the true ditch or boundary along the driven segments. The required clearance is 0.050 m. A blocked retreat ends the run when the current scan cannot verify a reverse step.
+
+| Map | Outcome | Start–goal (m) | Final error (m) | Clearance (m) | KL triggers |
+|---|---|---:|---:|---:|---:|
+| 1 · High saddle | retreat_blocked | 1.412 | 0.512 | 0.133 | 22 |
+| 2 · Offset pass | goal | 1.449 | 0.023 | 0.089 | 4 |
+| 3 · Three narrows | goal | 1.458 | 0.022 | 0.089 | 4 |
+| 4 · Low traverse | goal | 1.398 | 0.023 | 0.089 | 13 |
+| 5 · Wide approach | goal | 1.502 | 0.032 | 0.151 | 60 |
+| 6 · Switching banks | goal | 1.393 | 0.024 | 0.091 | 9 |
+| 7 · Tapered valley | goal | 1.476 | 0.022 | 0.070 | 21 |
+| 8 · Ridge gap | goal | 1.401 | 0.026 | 0.108 | 3 |
+| 9 · Low saddle | goal | 1.409 | 0.030 | 0.121 | 29 |
+| 10 · Rolling chicane | goal | 1.407 | 0.022 | 0.110 | 3 |
 
 ## Revised implementation plan and audit of the Claude discussion
 
@@ -39,7 +92,7 @@ The implementation order is (1) check the vehicle model and constraints, (2) fit
 ## From a scan to one control action
 
 1. **Observe.** Convert XYZ returns to azimuth, elevation and range deficit, y = 60 − r. The synthetic sensor takes the first intersection of each ray with the terrain and adds seeded range jitter. Its beam pattern is chosen for the small experiment.
-2. **Test novelty, Eq. 6.** At each return compare the observation Gaussian with the old predictive Gaussian, in that order. The latter variance includes both latent uncertainty and observation noise. Average the forward KL across returns. The first valid scan initializes the model. For the published threshold and final radius, use `--kl 2500 --tolerance 7`; other demo settings still apply.
+2. **Test novelty, Eq. 6.** At each return compare the observation Gaussian with the old predictive Gaussian, in that order. The latter variance includes both latent uncertainty and observation noise. Average the forward KL across returns. The first valid scan initializes the model. On a full-size scene, for the published threshold and final radius use `--kl 2500 --tolerance 7`; other demo settings still apply.
 3. **Update the A-VSGP, Eqs. 3, 5 and 7.** Use an RBF in a periodic azimuth embedding, a robust terrain-plane range prior, and whitened inducing coordinates. For feature matrix A = L⁻¹ Kmn and diagonal W = diag(λ^age / σn²), the variational precision is I + A W Aᵀ and mean is its inverse times A W (y − prior). Two Cholesky solves give the predictive moments. Keep at most 100 inducing points through age-weighted farthest-point coverage, and at most four informative scans of 640 training returns each. Hyperparameters are fixed. Continuous and PID comparisons fit a single current scan each tick.
 4. **Check terrain before ranking.** Reconstruct predicted ranges. Reject high variance, invalid ranges, large raw/predicted disagreement, missing support, and ill-conditioned plane fits. On supported returns, blend 80% measured and 20% modelled XYZ. Fit local planes to estimate pitch, roll and RMS roughness. Use raw local height spread for steps. A distance transform treats rejected and unknown cells as obstacles. A circumscribed disc covers the vehicle at any yaw. An additional allowance accounts for raster cells and interpolation. The hard slope screen is conservative over all orientations.
 5. **Select a subgoal, Eqs. 8–10.** Segment a discretized angular ring by available width, then evaluate its midpoint and additional directions on wide segments. Reject candidates outside the Ackermann curvature limit and candidates whose sampled swept corridor crosses a hard limit. Maxima along each path enter the pitch, roll, roughness and step cost. Cap the clearance used in the soft cost at four times the minimum clearance, to limit sensitivity to distant unknown cells. Score progress, heading and switching. Select the final goal directly when it is ahead and within a verified local stride. If a longer goal-directed corridor is clear across the next two strides, advance one reachable stride along that bearing. The stride cap keeps the terminal constraint meaningful over the short prediction horizon.
@@ -81,7 +134,7 @@ With seed 7 and goal (16, 2) m, the rolling scene produced the following results
 
 The adaptive controller reached the flat-ground goal within 0.74 m. It refused the cross-track ditch on the first scan and stopped after roughly 0.24 m in the obstacle scene when it could no longer verify a reachable corridor. The obstacle test demonstrates conservative rejection, and also exposes a limitation: the local planner did not find a detour. The safety screen is discretized and these trials do not establish physical collision avoidance or a real-time deadline.
 
-For a comparison with the paper's control scheduling, run `--schedule paper --kl 2500`. The adaptive controller then holds input Nc−1 on non-novel scans through the prediction horizon and rechecks each motion. It terminates with `terminal_hold` at a local terminal ball or `horizon_expired` at exhaustion if the final goal has not been reached. This experiment isolates the hold rule; it does not supply the authors' unspecified invariant terminal controller. The default guarded scheduler keeps navigating by replanning before the buffer can run dry.
+For a comparison with the paper's control scheduling, run `--scene rolling --schedule paper --kl 2500`. The adaptive controller then holds input Nc−1 on non-novel scans through the prediction horizon and rechecks each motion. It terminates with `terminal_hold` at a local terminal ball or `horizon_expired` at exhaustion if the final goal has not been reached. This experiment isolates the hold rule; it does not supply the authors' unspecified invariant terminal controller. The default guarded scheduler keeps navigating by replanning before the buffer can run dry.
 
 ## Route switching and backtracking
 
