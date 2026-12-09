@@ -60,6 +60,10 @@ class Config:
     control_blocks: int = 3
     reuse_ticks: int = 5
     schedule: str = "guarded"
+    recovery: bool = False
+    route_lookahead: float = 12.
+    branch_memory_ticks: int = 350
+    reverse_speed: float = 1.4
 
 
 def norm(v):
@@ -110,6 +114,13 @@ class SyntheticLidar:
         h = .05 * x + .09 * np.sin(.35 * x) * np.cos(.25 * y)
         if self.scene == "flat":
             return np.zeros_like(x)
+        if self.scene == "ditch-passage":
+            return np.zeros_like(x) - 2.1*((x >= 13.) & (x <= 16.) & (y >= -7.) & (y <= .4))
+        if self.scene == "dead-end":
+            # A blind alley with an opening at its entrance and a route around its upper wall.
+            sides = (x >= 15.) & (x <= 31.) & (np.abs(np.abs(y)-6.5) < .55)
+            end = (x >= 30.) & (x <= 31.) & (np.abs(y) <= 7.05)
+            return np.zeros_like(x) + 1.8*(sides | end)
         if self.scene == "ditch":
             return h - 2.1 * ((x >= 7.) & (x <= 10.))
         if self.scene == "obstacle":
@@ -252,7 +263,7 @@ class LocalTerrain:
         valid = np.zeros(count, dtype=bool)
         # Large disagreement with a raw return must never silently bridge a ditch.
         trusted = trusted & (norm(predicted-world) <= .9)
-        if len(world) >= 10 and np.sum(trusted) >= 10:
+        if len(world) >= 10 and (c.recovery or np.sum(trusted) >= 10):
             # Nearest points plus four surrounding offsets capture both sides of a raw edge.
             offsets = c.grid_step*np.array([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])
             rawtree = cKDTree(world[:, :2])
@@ -260,7 +271,13 @@ class LocalTerrain:
             d, idx = d.reshape(count, -1), idx.reshape(count, -1)
             raw = world[idx]
             self.jump = np.ptp(raw[:, :, 2], axis=1)
-            trusted_pts = .8*world[trusted] + .2*predicted[trusted]
+            if c.recovery:
+                # Preserve directly measured ground around depth discontinuities. The GP
+                # only adjusts a measured return where it has support and agrees.
+                trusted_pts = world.copy()
+                trusted_pts[trusted] += .2*(predicted[trusted]-world[trusted])
+            else:
+                trusted_pts = .8*world[trusted] + .2*predicted[trusted]
             dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
             dp, ip = dp.reshape(count, -1), ip.reshape(count, -1)
             pts = trusted_pts[ip]
@@ -448,6 +465,138 @@ class PID:
         return last + np.clip(u-last, -limits, limits)
 
 
+@dataclass
+class DecisionPoint:
+    trail_index: int
+    xy: np.ndarray
+    heading: float
+    alternatives: tuple
+
+
+class RouteRecovery:
+    """Scan-local arc search and temporary world-frame branch memory."""
+    def __init__(self, c):
+        self.c = c
+        self.trail = []
+        self.decisions = []
+        self.penalties = []  # (origin, failed departure heading, trail tree, expiry tick)
+        self.retreat = None
+        self.cursor = 0
+        self.resumed = False
+
+    def visit(self, state):
+        if not self.trail or norm(self.trail[-1]-state[:2]) >= .18:
+            self.trail.append(state[:2].copy())
+
+    def rank(self, state, goal, terrain, tick):
+        c = self.c
+        self.penalties = [p for p in self.penalties if tick < p[3]]
+        dist = norm(goal-state[:2])
+        stride = min(c.stride_limit, dist)
+        # Score a short attainable target and the visible continuation of the same turn.
+        # A radius-limited arc leads into a straight tangent after one stride.
+        distances = np.arange(0., c.route_lookahead+.001, .15)
+        kmax = np.tan(c.steer_max)/c.wheelbase
+        bearing = wrap(np.arctan2(*(goal-state[:2])[::-1])-state[2])
+        aimed = np.clip(2*np.sin(bearing)/max(stride,.1), -kmax, kmax)
+        curves = np.unique(np.r_[np.linspace(-kmax, kmax, 17), aimed])
+        ranked = []
+        for k in curves:
+            def positions(ds):
+                turn = np.minimum(ds, stride)
+                angle = k*turn
+                arc = turn*np.sinc(angle/(2*np.pi))
+                xy = np.column_stack((arc*np.cos(angle/2), arc*np.sin(angle/2)))
+                xy += (ds-turn)[:, None]*np.column_stack((np.cos(angle), np.sin(angle)))
+                return state[:2] + xy @ rotation(state[2]).T
+            path = positions(distances)
+            margins = terrain.margins(path)
+            blocked = np.flatnonzero(margins < .10)
+            count = int(blocked[0]) if len(blocked) else len(path)
+            if count == 0 or distances[count-1] < stride:
+                continue
+            target = positions(np.array([stride]))[0]
+            heading = state[2]+k*stride
+            if abs(bearing) < np.pi/2 and dist <= c.stride_limit and terrain.path(state[:2], goal) is not None:
+                if abs(k-aimed) < 1e-8:
+                    target = goal.copy()
+            usable = min(distances[count-1], max(stride, dist))
+            end = positions(np.array([usable]))[0]
+            # Finite preview approximates future goal progress; reward clearance only
+            # within the observed corridor. All rejected cells remain hard constraints.
+            terms = terrain.terms(path[:count:3], state[2]+k*np.minimum(distances[:count:3],stride))
+            cost = (norm(goal-end) + .22*(TERRAIN_WEIGHTS @ terms.max(axis=0)**2)
+                    + .25*abs(k)*stride + 2.5*max(0., 2.-margins[:count].min())**2)
+            for origin, failed, failed_trail, _ in self.penalties:
+                # Penalize future overlap with the driven branch. Ignore the shared
+                # stem near the fork, where every departure must start.
+                preview = path[:count:2]
+                separation = failed_trail.query(preview)[0]
+                overlap = np.maximum(0., 1.-separation/(1.5*c.stride_limit))
+                beyond_fork = norm(preview-origin) > .75*c.stride_limit
+                cost += 12.*.30*np.sum(overlap*beyond_fork)
+                influence = max(0., 1.-norm(state[:2]-origin)/c.stride_limit)
+                angle_weight = max(0., 1.-abs(wrap(heading-failed))/.65)
+                cost += 45.*influence*angle_weight
+            ranked.append((float(cost), target, heading, end))
+        return sorted(ranked, key=lambda candidate: candidate[0])
+
+    def remember(self, state, chosen, ranked):
+        _, _, selected, endpoint = chosen
+        if any(tree.query(state[:2])[0] <= self.c.stride_limit or
+               norm(origin-state[:2]) < self.c.stride_limit
+               for origin, _, tree, _ in self.penalties):
+            return
+        # Record only forks with visibly distinct continuations beyond the next goal.
+        alternatives = tuple(h for _, _, h, end in ranked
+                             if abs(wrap(h-selected)) > .50
+                             and norm(end-state[:2]) > 2*self.c.stride_limit
+                             and norm(end-endpoint) > self.c.width+self.c.clearance)
+        if not alternatives:
+            return
+        if self.decisions and norm(state[:2]-self.decisions[-1].xy) < self.c.stride_limit:
+            return
+        self.decisions.append(DecisionPoint(len(self.trail)-1, state[:2].copy(), selected, alternatives))
+
+    def begin_retreat(self, state, tick):
+        # Prefer the most recent decision with enough travelled distance to change course.
+        while self.decisions:
+            point = self.decisions.pop()
+            if norm(state[:2]-point.xy) < .8:
+                continue
+            trail = np.array(self.trail[point.trail_index:] + [state[:2].copy()])
+            self.penalties.append((point.xy, point.heading, cKDTree(trail),
+                                   tick+self.c.branch_memory_ticks))
+            self.retreat = point
+            self.cursor = len(self.trail)-1
+            return True
+        return False
+
+    def backtrack(self, state, last, terrain, tick):
+        c, point = self.c, self.retreat
+        remaining = norm(state[:2]-point.xy)
+        if remaining <= .26 and abs(last[0]) <= c.acceleration*c.dt:
+            origin, heading, tree, _ = self.penalties[-1]
+            self.penalties[-1] = (origin, heading, tree, tick+c.branch_memory_ticks)
+            self.trail = self.trail[:point.trail_index+1]
+            self.retreat = None
+            self.resumed = True
+            return np.zeros(2), "decision_reached"
+        while self.cursor > point.trail_index and norm(state[:2]-self.trail[self.cursor]) < .70:
+            self.cursor -= 1
+        waypoint = self.trail[self.cursor]
+        delta = (waypoint-state[:2]) @ rotation(state[2])
+        if delta[0] >= 0 or terrain.path(state[:2], waypoint) is None:
+            return np.zeros(2), "retreat_blocked"
+        curvature = 2*delta[1]/max(.01, delta@delta)
+        desired = np.clip(np.arctan(c.wheelbase*curvature), -c.steer_max, c.steer_max)
+        steer = last[1] + np.clip(desired-last[1], -c.steer_rate*c.dt, c.steer_rate*c.dt)
+        target_speed = -min(c.reverse_speed, np.sqrt(2*c.acceleration*max(0.,remaining-.20)),
+                            norm(delta)/c.dt)
+        speed = last[0] + np.clip(target_speed-last[0], -c.acceleration*c.dt,c.acceleration*c.dt)
+        return np.array([speed, steer]), "backtrack"
+
+
 class Navigator:
     """One tick consumes an XYZ LiDAR scan, sensor pose [x,y,z,yaw], and robot [x,y,yaw]."""
     def __init__(self, goal, mode, c):
@@ -456,11 +605,13 @@ class Navigator:
         self.gp, self.pid = SparseTerrainGP(gp_config), PID()
         self.buffer = deque()
         self.active_goal = None
+        self.preview = None
         self.hold_ticks = 0
         self.held_input = np.zeros(2)
         self.last = np.zeros(2)
         self.counts = Counter()
         self.tick = 0
+        self.routes = RouteRecovery(c) if c.recovery else None
 
     def act(self, scan, sensor, state):
         c, gp = self.c, self.gp
@@ -473,6 +624,10 @@ class Navigator:
             self.last = np.zeros(2)
             record["event"] = reason
             return self.last.copy(), record
+        if self.routes is not None:
+            record.update(route_event="", checkpoint_x=None, checkpoint_y=None, saved_alternatives=None, candidate_count=0,
+                          direct_clear_m=None, low_return_m=None, departure_deg=None, goal_offset_deg=None,
+                          preview_x=None, preview_y=None, branch_penalties=0)
         capturing = norm(state[:2]-self.goal) <= c.tolerance
         if capturing and abs(self.last[0]) <= c.acceleration*c.dt:
             # Speed reaches zero within one admissible increment; steering can relax later.
@@ -499,7 +654,42 @@ class Navigator:
             self.counts["gp_updates"] += 1
             record["gp_update"] = 1
         terrain = LocalTerrain(world, predicted, trusted, state, c)
-        if capturing:
+        routes = self.routes
+        if routes is not None and not capturing:
+            direction = (self.goal-state[:2])/norm(self.goal-state[:2])
+            distances = np.linspace(0., min(c.route_lookahead, norm(self.goal-state[:2])), 81)
+            blocked = np.flatnonzero(terrain.margins(state[:2]+distances[:,None]*direction) < .10)
+            record["direct_clear_m"] = float(distances[max(0,blocked[0]-1)] if len(blocked) else distances[-1])
+            rel = world[:, :2]-state[:2]
+            along = rel @ direction
+            across = abs(rel[:,0]*direction[1]-rel[:,1]*direction[0])
+            local = to_sensor(world, gp.anchor)
+            below = local[:,2] - (local[:,:2] @ gp.plane[:2]+gp.plane[2]) < -c.step_max
+            low = below & (along>0.) & (across<=terrain.radius)
+            if np.any(low):
+                record["low_return_m"] = float(np.min(along[low]))
+        def recover(reason):
+            if routes is not None and routes.begin_retreat(state, self.tick):
+                record.update(route_event=reason, checkpoint_x=routes.retreat.xy[0],
+                              checkpoint_y=routes.retreat.xy[1], saved_alternatives=len(routes.retreat.alternatives))
+                return stop("begin_retreat")
+            return stop(reason)
+        invalidated = False
+        if routes is not None and routes.retreat is None:
+            routes.visit(state)
+            if self.buffer and not capturing:
+                next_pos = step(state, self.buffer[0], c)[:2]
+                invalidated = (terrain.path(state[:2], next_pos) is None or
+                               terrain.path(state[:2], self.active_goal) is None)
+        if routes is not None and routes.retreat is not None:
+            self.buffer.clear()
+            self.active_goal = routes.retreat.xy.copy()
+            record.update(checkpoint_x=self.active_goal[0], checkpoint_y=self.active_goal[1])
+            control, reason = routes.backtrack(state, self.last, terrain, self.tick)
+            if reason in ("decision_reached", "retreat_blocked"):
+                return stop(reason)
+            self.buffer.append(control)
+        elif capturing:
             reason = "goal_braking"
             self.buffer.clear()
             self.active_goal = self.goal.copy()
@@ -515,25 +705,47 @@ class Navigator:
             self.hold_ticks -= 1
             self.buffer.append(self.held_input.copy())
             reason = "paper_hold"
-        elif update or not self.buffer:
+        elif update or not self.buffer or invalidated:
             reason = "initial" if first else ("update" if update else "buffer_expired")
+            if invalidated:
+                reason = "route_invalidated"
             self.buffer.clear()
-            target = subgoal(state, self.goal, self.active_goal, terrain, c)
-            if target is None:
-                return stop("no_feasible_subgoal")
-            self.active_goal = target
-            if self.mode == "pid":
-                self.buffer.append(self.pid.command(state, target, self.last, c))
+            if routes is None:
+                target = subgoal(state, self.goal, self.active_goal, terrain, c)
+                ranked = [] if target is None else [(0., target, state[2], target)]
             else:
-                self.counts["solver_calls"] += 1
-                record["solve"] = 1
-                controls = solve_nmpc(state, target, self.last, terrain, c)
-                if controls is None:
-                    self.counts["solver_failures"] += 1
-                    return stop("infeasible_nmpc")
-                self.buffer.extend(controls[:c.reuse_ticks])
-                self.held_input = controls[c.reuse_ticks-1].copy()
-                self.hold_ticks = c.horizon-c.reuse_ticks
+                ranked = routes.rank(state, self.goal, terrain, self.tick)
+                record["candidate_count"] = len(ranked)
+            if not ranked:
+                return recover("no_feasible_subgoal")
+            for candidate in ranked:
+                _, target, heading, preview = candidate
+                if self.mode == "pid":
+                    self.buffer.append(self.pid.command(state, target, self.last, c))
+                else:
+                    self.counts["solver_calls"] += 1
+                    record["solve"] += 1
+                    controls = solve_nmpc(state, target, self.last, terrain, c)
+                    if controls is None:
+                        self.counts["solver_failures"] += 1
+                        continue
+                    self.buffer.extend(controls[:c.reuse_ticks])
+                    self.held_input = controls[c.reuse_ticks-1].copy()
+                    self.hold_ticks = c.horizon-c.reuse_ticks
+                self.active_goal = target
+                if routes is not None:
+                    relative_goal = np.arctan2(*(self.goal-state[:2])[::-1])
+                    relative_target = np.arctan2(*(target-state[:2])[::-1])
+                    record["goal_offset_deg"] = float(np.rad2deg(wrap(relative_target-relative_goal)))
+                    self.preview = preview
+                    routes.remember(state, candidate, ranked)
+                    record["departure_deg"] = float(np.rad2deg(wrap(heading-state[2])))
+                    if routes.resumed:
+                        record["route_event"] = "reranked_after_retreat"
+                        routes.resumed = False
+                break
+            else:
+                return recover("infeasible_nmpc")
         else:
             reason = "reuse"
 
@@ -546,15 +758,21 @@ class Navigator:
         record["clearance_m"] = float(margin+c.clearance)
         lat = abs(control[0]**2*np.tan(control[1])/c.wheelbase)
         if margin < norm(nxt[:2]-state[:2])/8 or lat > c.lateral_accel+1e-5:
-            return stop("motion_rejected")
+            if routes is not None and routes.retreat is not None:
+                return stop("retreat_blocked")
+            return recover("motion_rejected")
         record["event"] = reason
+        if routes is not None:
+            record["branch_penalties"] = len(routes.penalties)
+            if self.preview is not None and routes.retreat is None:
+                record["preview_x"], record["preview_y"] = self.preview
         if reason in ("reuse", "paper_hold"):
             self.counts["reused_commands"] += 1
         self.last = control.copy()
         return control, record
 
 
-MOVING = ("initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
+MOVING = ("route_invalidated", "begin_retreat", "backtrack", "decision_reached", "initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
 
 
 def simulate(scene, mode, seed, ticks, goal, c):
@@ -583,6 +801,10 @@ def simulate(scene, mode, seed, ticks, goal, c):
                    solver_failures=nav.counts["solver_failures"],
                    reused_commands=nav.counts["reused_commands"],
                    mean_compute_ms=float(np.mean([r["compute_ms"] for r in rows])))
+    if c.recovery:
+        summary.update(retreats=sum(r["event"]=="begin_retreat" for r in rows),
+                       rerankings=sum(r["route_event"]=="reranked_after_retreat" for r in rows),
+                       reverse_m=float(sum(max(0.,-r["speed"])*c.dt for r in rows)))
     return summary, rows
 
 
@@ -733,19 +955,45 @@ def self_test():
     nav = Navigator([15., 0.], "adaptive", c)
     u, record = nav.act(np.empty((0, 3)), sensor, state)
     assert record["event"] == "insufficient_scan" and not np.any(u)
+    # Exercise the recovery state machine on real accepted/rejected scan rasters.
+    recovery_config = replace(c, recovery=True)
+    routes = RouteRecovery(recovery_config)
+    assert not routes.begin_retreat(state, 1)
+    routes.visit(state)
+    candidates = routes.rank(state, np.array([16., 0.]), field, 1)
+    routes.remember(state, candidates[0], candidates)
+    assert routes.decisions
+    later = np.array([2., 0., 0.])
+    for x in np.arange(.2, 2.01, .2):
+        routes.visit(np.array([x, 0., 0.]))
+    assert routes.begin_retreat(later, 2)
+    u, event = routes.backtrack(later, np.zeros(2), hole, 3)
+    assert event == "retreat_blocked" and np.allclose(u, 0.)
+    u, event = routes.backtrack(later, np.zeros(2), field, 3)
+    assert event == "backtrack" and u[0] < 0.
+    _, event = routes.backtrack(state, np.zeros(2), field, 5)
+    assert event == "decision_reached" and routes.retreat is None
+    reranked = routes.rank(state, np.array([16., 0.]), field, 6)
+    assert abs(wrap(reranked[0][2]-candidates[0][2])) > .3
+    expired = routes.rank(state, np.array([16., 0.]), field, 5+c.branch_memory_ticks)
+    assert not routes.penalties and np.allclose(expired[0][1], candidates[0][1])
+    print("PASS: fork memory, reverse clearance, reranking, penalty expiry.")
     print("PASS: dynamics, coordinate frames, sparse posterior, KL direction response, "
           "footprint corridor, unknown gap, empty scan.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle"], default="rolling")
+    parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle", "ditch-passage", "dead-end"], default="rolling")
     parser.add_argument("--mode", choices=["adaptive", "continuous", "pid", "compare"], default="adaptive")
+    parser.add_argument("--recovery", action="store_true", help="Use scan-ranked arcs and decision-point backtracking")
     parser.add_argument("--schedule", choices=["guarded", "paper"], default="guarded",
                         help="Replan on buffer exhaustion, or use a bounded Eq. 14 hold")
-    parser.add_argument("--goal", type=float, nargs=2, default=[16., 2.], metavar=("X","Y"))
+    parser.add_argument("--lookahead", type=float, default=Config.route_lookahead,
+                        help="Maximum local recovery preview distance in metres")
+    parser.add_argument("--goal", type=float, nargs=2, default=None, metavar=("X","Y"))
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--ticks", type=int, default=200)
+    parser.add_argument("--ticks", type=int, help="Tick limit (500 for dead-end, 200 otherwise)")
     parser.add_argument("--kl", type=float, default=Config.kl_threshold)
     parser.add_argument("--tolerance", type=float, default=Config.tolerance)
     parser.add_argument("--output", type=Path, help="Directory for per-tick CSV and summary JSON")
@@ -755,6 +1003,14 @@ def main():
     parser.add_argument("--ego-role", default="hero")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+    if args.ticks is None:
+        args.ticks = 500 if args.scene == "dead-end" else 200
+    if args.goal is None:
+        args.goal = {"ditch-passage":[30., 0.], "dead-end":[49., 0.]}.get(args.scene, [16., 2.])
+    if not np.isfinite(args.lookahead) or not Config.stride_limit <= args.lookahead <= Config.range_max:
+        parser.error("--lookahead must be between the local stride and sensor range")
+    if args.recovery and args.schedule == "paper":
+        parser.error("--recovery uses the guarded schedule")
     if args.ticks < 1 or not np.isfinite([args.kl, args.tolerance, *args.goal]).all() or args.kl < 0 or args.tolerance <= 0:
         parser.error("use finite coordinates, ticks >= 1, KL >= 0 and tolerance > 0")
     if args.carla_host and args.mode == "compare":
@@ -764,7 +1020,7 @@ def main():
     if args.self_test:
         self_test()
         return
-    c = replace(Config(), kl_threshold=args.kl, tolerance=args.tolerance, schedule=args.schedule)
+    c = replace(Config(), kl_threshold=args.kl, tolerance=args.tolerance, schedule=args.schedule, recovery=args.recovery, route_lookahead=args.lookahead)
     modes = ("adaptive", "continuous", "pid") if args.mode == "compare" else (args.mode,)
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
@@ -777,6 +1033,8 @@ def main():
         print(json.dumps(summary, indent=2), flush=True)
         if args.output:
             stem = f"{'carla' if args.carla_host else args.scene}_{mode}"
+            if c.recovery:
+                stem += "_recovery"
             (args.output/f"{stem}.json").write_text(json.dumps(summary, indent=2)+"\n")
             with (args.output/f"{stem}.csv").open("w", newline="") as handle:
                 writer = csv.DictWriter(handle, fieldnames=rows[0])
@@ -787,7 +1045,24 @@ def main():
                 matplotlib.use("Agg")
                 import matplotlib.pyplot as plt
                 fig, (ax, kl) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
-                ax.plot([r["x"] for r in rows], [r["y"] for r in rows], label="robot")
+                xy = np.array([[r["x"], r["y"]] for r in rows])
+                if not args.carla_host and args.scene in ("ditch-passage", "dead-end"):
+                    # Ground truth is available to the renderer after the experiment.
+                    bounds = np.vstack((xy, args.goal))
+                    low, high = bounds.min(axis=0)-8., bounds.max(axis=0)+8.
+                    gx, gy = np.meshgrid(np.arange(low[0], high[0], .15),
+                                         np.arange(low[1], high[1], .15))
+                    height = SyntheticLidar(args.scene, args.seed, c).height(gx, gy)
+                    ax.contourf(gx, gy, np.abs(height), levels=[.5, 3.], colors=["#dcc7ad"])
+                ax.plot(*xy.T, label="driven path")
+                if c.recovery:
+                    reversing = np.array([r["event"]=="backtrack" for r in rows])
+                    if reversing.any():
+                        ax.scatter(*xy[reversing].T, s=6, color="tab:orange", label="retreat")
+                    for r in rows:
+                        if r["event"] == "begin_retreat":
+                            ax.scatter(r["checkpoint_x"], r["checkpoint_y"], marker="x", color="black")
+
                 ax.scatter(*args.goal, marker="*", label="goal")
                 ax.set(xlabel="World x (m)", ylabel="World y (m)", aspect="equal")
                 ax.legend()

@@ -4,6 +4,8 @@ Mapless Navigation of vehicle on unstructured terrain.
 
 A one-file Python implementation of the navigation loop in *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment* by Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar. The default run uses a seeded 2.5D simulator. It works offline after dependency installation. The navigator receives sensor returns, pose and destination. Only the synthetic LiDAR can read the simulated terrain.
 
+[Ongoing differences from the paper](PAPER_DIFFERENCES.md)
+
 ## Run locally
 
 Python 3.12 was used for testing. From this directory in a terminal:
@@ -42,7 +44,7 @@ The implementation order is (1) check the vehicle model and constraints, (2) fit
 4. **Check terrain before ranking.** Reconstruct predicted ranges. Reject high variance, invalid ranges, large raw/predicted disagreement, missing support, and ill-conditioned plane fits. On supported returns, blend 80% measured and 20% modelled XYZ. Fit local planes to estimate pitch, roll and RMS roughness. Use raw local height spread for steps. A distance transform treats rejected and unknown cells as obstacles. A circumscribed disc covers the vehicle at any yaw. An additional allowance accounts for raster cells and interpolation. The hard slope screen is conservative over all orientations.
 5. **Select a subgoal, Eqs. 8–10.** Segment a discretized angular ring by available width, then evaluate its midpoint and additional directions on wide segments. Reject candidates outside the Ackermann curvature limit and candidates whose sampled swept corridor crosses a hard limit. Maxima along each path enter the pitch, roll, roughness and step cost. Cap the clearance used in the soft cost at four times the minimum clearance, to limit sensitivity to distant unknown cells. Score progress, heading and switching. Select the final goal directly when it is ahead and within a verified local stride. If a longer goal-directed corridor is clear across the next two strides, advance one reachable stride along that bearing. The stride cap keeps the terminal constraint meaningful over the short prediction horizon.
 6. **Optimize, Eqs. 11–14.** The SciPy SLSQP direct-shooting solver predicts all 15 states and uses three blocks of speed/steering increments. Its objective includes position, heading, control effort, control variation, terrain cost, terminal position and terminal speed. Constraints include absolute inputs, input increments, lateral acceleration, footprint clearance and a terminal position ball. Hard pitch/roll bounds are included through the clearance field's admissible terrain mask. Validate every returned constraint before accepting a solution. Inside the final capture region, ramp the speed command to zero. A rejected next motion or failed solve issues an immediate stop command; physical stopping distance is outside the kinematic demo.
-7. **Compare.** Adaptive NMPC, continuously updated NMPC and a tuned two-loop PID baseline share observations, candidate generation, footprint checks and goal conditions. The PID gains are implementation choices. Failure to find a locally reachable direction ends the run; there is no global detour or recovery planner.
+7. **Compare.** Adaptive NMPC, continuously updated NMPC and a tuned two-loop PID baseline share observations, candidate generation, footprint checks and goal conditions. The PID gains are implementation choices. The base planner ends the run if it cannot find a reachable direction. The optional recovery experiment below adds rerouting and backtracking.
 
 ### Parameters to discuss with the lab
 
@@ -80,3 +82,31 @@ With seed 7 and goal (16, 2) m, the rolling scene produced the following results
 The adaptive controller reached the flat-ground goal within 0.74 m. It refused the cross-track ditch on the first scan and stopped after roughly 0.24 m in the obstacle scene when it could no longer verify a reachable corridor. The obstacle test demonstrates conservative rejection, and also exposes a limitation: the local planner did not find a detour. The safety screen is discretized and these trials do not establish physical collision avoidance or a real-time deadline.
 
 For a comparison with the paper's control scheduling, run `--schedule paper --kl 2500`. The adaptive controller then holds input Nc−1 on non-novel scans through the prediction horizon and rechecks each motion. It terminates with `terminal_hold` at a local terminal ball or `horizon_expired` at exhaustion if the final goal has not been reached. This experiment isolates the hold rule; it does not supply the authors' unspecified invariant terminal controller. The default guarded scheduler keeps navigating by replanning before the buffer can run dry.
+
+## Route switching and backtracking
+
+Run the recovery experiments with the same adaptive NMPC and seed:
+
+```sh
+python iit_mandi_navigation.py --scene ditch-passage --recovery --seed 7 --output runs/passage --plot
+python iit_mandi_navigation.py --scene dead-end --recovery --seed 7 --output runs/alley --plot
+python iit_mandi_navigation.py --scene ditch --recovery --seed 7 --output runs/closed --plot
+```
+
+The finite ditch starts at x = 13 m and ends at y = 0.4 m on its upper side. Its goal is (30, 0). The dead end starts with an open approach to a walled lane, has a closed end at x = 30 m and a goal at (49, 0). It allows 500 ticks by default. The navigator receives only vehicle pose and simulated LiDAR. The plot overlays the physical hazard after the run; orange points show reverse motion and crosses show selected decision points.
+
+In the CSV, `direct_clear_m` gives the contiguous verified distance along the goal bearing, limited by preview and sensing. `low_return_m` is the nearest forward distance of a raw point inside the goal corridor more than one step limit below the fitted plane. A blank cell means no such return was observed. Neither measure classifies a ditch. `goal_offset_deg` on a planning tick is the signed bearing difference between the selected target and the final goal. `departure_deg` is the selected arc's ending heading relative to current yaw. `solve` counts solver attempts in the tick. Search for `begin_retreat`, `backtrack`, `decision_reached` and `reranked_after_retreat` to follow recovery. All files from these runs have the suffix `_recovery`.
+
+### Measured recovery outcomes
+
+| Scene and seed | Outcome | Final error | Retreats / rerankings | Reverse distance |
+|---|---|---:|---:|---:|
+| Finite ditch, 7 | Reached goal via the upper opening | 0.77 m | 0 / 0 | 0 m |
+| Finite ditch, 8 | Reached goal | 0.73 m | 0 / 0 | 0 m |
+| Dead end, 7 | Reached goal via the outside passage | 0.74 m | 2 / 2 | 20.88 m |
+| Dead end, 8 | Reached goal via the outside passage | 0.75 m | 1 / 1 | 17.63 m |
+| Full-width ditch, 7 | No feasible subgoal on first scan | 16.12 m | 0 / 0 | 0 m |
+
+In the seed-7 finite-ditch run, the first target was 8.56° off the goal bearing while the near edge was 13 m ahead. The first scan verified 8.25 m of the direct corridor. At x = 13.02 m the vehicle centre was at y = 5.27 m. No raw return inside the monitored goal corridor crossed the low-return diagnostic threshold during that run. The observation supports early avoidance of an unverified route, not an estimate of the ditch depth or a universal detection distance.
+
+In the seed-7 alley, the first retreat began at x = 21.55 m. The first saved fork was near x = 3.66 m, and the first reranked target was about 22.6° off the goal bearing. A second shorter retreat was needed before the vehicle completed the detour. An independent post-run check sampled the driven centreline at intervals of at most 3 cm and subtracted the circumscribed vehicle radius from distance to the true hazard rectangles. Estimated minimum body clearance was 2.25 m in the finite ditch and 2.86 m in the alley (seed 7). No live CARLA or physical-vehicle validation has been performed.
