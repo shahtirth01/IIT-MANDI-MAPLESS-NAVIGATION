@@ -62,6 +62,8 @@ Maps 11–20 exercise terrain and geometry beyond the ten layouts used for KL ca
 
 The [paired validation report](review-evidence/terrain-validation/README.md) covers revised recovery, the GP correction ablation, pose drift, rolling scans and local elevation memory. Reproduce the matrix with `python terrain_validation.py --output runs/terrain-validation`.
 
+For the separate delayed-drive experiments, run `python stress_navigation.py --map 11 --seed 7 --object moving --output runs/moving`. This entry point rate-limits the actuator, applies the commanded delay, and checks the swept stopping-distance speed cap. It accepts `--jitter-mm` in miniature millimetres, `--traction .65 --slip-patch` for a low-traction section, `--estimate-slip` for longitudinal feedback compensation and `--uncertainty-speed` for a directional GP variance speed cap. The last two switches are experimental. Object options are rock, grass, overhang and moving. The default benchmark entry point continues to use the original instantaneous plant. The stress runner records ground speed, command, speed cap, traction estimate, termination and sampled clearance.
+
 The conservative disc footprint needs about 26.2 cm between banks including clearance on both sides. Maps 17 and 19 therefore test whether the vehicle stops before entering an inadmissible opening. A geometric witness on the other eight layouts checks space for that disc, without guaranteeing the path is observable or dynamically feasible. `--terrain-only --calibrate-kl` still uses maps 1–10 exclusively.
 
 | Initial setting | Miniature arena value |

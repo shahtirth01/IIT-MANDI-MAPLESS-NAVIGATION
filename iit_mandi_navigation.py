@@ -218,10 +218,14 @@ class MiniArena:
                     clearance_feasible_by_witness=clearance >= c.clearance/ARENA_SCALE,
                     witness_footprint_clearance_m=clearance, smooth_slope_bound_deg=math.degrees(math.atan(slope_bound)))
 
-    def draw(self, ax):
+    def draw(self, ax, height_limits=None):
         axes = np.linspace(0., ARENA_SIZE, 201)
         x, y = np.meshgrid(axes, axes)
-        img = ax.pcolormesh(x, y, self.height(x, y), shading="auto", cmap="terrain", vmin=-.10, vmax=.16)
+        heights = self.height(x, y)
+        if height_limits is None:
+            height_limits = (-.10, .16) if self.number <= 10 else (heights.min(), heights.max())
+        img = ax.pcolormesh(x, y, heights, shading="auto", cmap="terrain",
+                            vmin=height_limits[0], vmax=height_limits[1])
         ax.set(aspect="equal", xlim=(0., ARENA_SIZE), ylim=(0., ARENA_SIZE))
         return img
 
@@ -258,7 +262,7 @@ def inspect_arenas(seed, output, plot, calibrate=False):
             configs[-1]["frozen_model_kl"] = calibration_probe(arena, start, goal)
         if plot:
             ax = axes.flat[i-1]
-            img = arena.draw(ax)
+            img = arena.draw(ax, (-.10, .16) if calibrate else (-.63, .63))
             ax.scatter(*start, marker="o", color="cyan", edgecolors="black")
             ax.scatter(*goal, marker="*", s=85, color="gold", edgecolors="black")
             ax.set_title(f"{i}. {arena.name}")
@@ -355,7 +359,11 @@ class SyntheticLidar:
             active = active[keep]
             if not len(active):
                 break
-        valid = np.isfinite(hits)
+        if getattr(self, "objects", None) is not None:
+            from stress_model import first_box_hit
+            for lower, upper in self.objects.boxes(self.seconds):
+                hits = np.minimum(hits, first_box_hit(sensor[:3], dirs, lower, upper))
+        valid = np.isfinite(hits) & (hits <= self.c.range_max)
         # Smaller synthetic range jitter than the assumed GP noise floor.
         dist = hits[valid] + self.rng.normal(0., self.c.range_jitter, np.sum(valid))
         local_dirs = dirs[valid].copy()
@@ -470,6 +478,8 @@ class SparseTerrainGP:
         kl = .5*(np.log(pred_var/noise2) + (noise2+(self.c.range_max-r-mean)**2)/pred_var - 1)
         predicted_r = self.c.range_max-mean
         predicted = to_world(xyz * (predicted_r/np.maximum(r, 1e-8))[:, None], self.anchor)
+        if getattr(self, "capture_variance", False):
+            self.last_variance = var
         trusted = ((var <= self.c.trusted_std**2) & (predicted_r > 0)
                    & (predicted_r <= self.c.range_max) & (r > .1))
         return float(np.mean(kl)), predicted, trusted
@@ -915,6 +925,9 @@ class Navigator:
             self.counts["gp_updates"] += 1
             record["gp_update"] = 1
         terrain = LocalTerrain(world, predicted, trusted, state, c, self.recent_elevations)
+        if getattr(self, "capture_terrain", False):
+            self.last_terrain = terrain
+            self.last_world = world
         if c.elevation_history:
             self.recent_elevations.append(world.copy())
         routes = self.routes

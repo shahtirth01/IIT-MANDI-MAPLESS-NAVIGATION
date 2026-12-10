@@ -1,6 +1,6 @@
 # Frozen-threshold terrain evaluation
 
-The matrix contains 158 runs. Eighteen replay the nine historical blocked retreats under the original and revised rules. Ninety compare three controllers on ten new maps using seeds 7–9. Fifty isolate five changes from the revised adaptive reference on seed 7 across those maps. The scan, odometry and memory experiments each vary one setting. The same seeds drive sensor noise in each matched run; changing acquisition may change which beams receive each draw.
+The [frozen simulator revision](https://github.com/shahtirth01/IIT-MANDI-MAPLESS-NAVIGATION/commit/5a963f36bda4a1f7fb792c63f1b2cb1e032767a4) produced the 158-run matrix. Eighteen replay the nine historical blocked retreats under the original and revised rules. Ninety compare three controllers on ten new maps using seeds 7–9. Fifty isolate five changes from the revised adaptive reference on seed 7 across those maps. The scan, odometry and memory experiments each vary one setting. The same seeds drive sensor noise in each matched run; changing acquisition may change which beams receive each draw.
 
 KL remained 375. The footprint clearance requirement remained 5 cm. Maps 17 and 19 have no through-route under that rule. Other maps have a geometric clearance witness. All timings in this matrix were collected concurrently.
 
@@ -61,3 +61,36 @@ With GP displacement disabled, 1/10 matched the reference over the entire trace 
 ## Map 1 provenance
 
 The original 92-tick archived CSV and the instrumented legacy replay match in decisions and motion at the trace comparator tolerance. The reported 189-tick successful run has only a summary and plotted trajectory available. Its first divergent tick and cause are undetermined.
+
+## Delayed drive and synthetic objects
+
+Map 11, seed 7, adaptive, true displacement feedback. The control has one tick of latency, finite actuation and braking, a verified-corridor speed cap and nominal range jitter of 0.4 mm at miniature scale. The cutoff is 500 decision ticks plus time to stop. Object checks use nine positions per tick through stopping. They are samples, not continuous clearance bounds. No prediction of future obstacle motion is used.
+
+| Scenario | Outcome | Ticks including braking | Smallest sampled gap |
+|---|---|---:|---:|
+| control | goal | 165 | 18.55 cm |
+| estimated-slip | retreat_blocked | 168 | 7.45 cm |
+| grass | retreat_blocked | 80 | 18.55 cm |
+| moving | retreat_blocked | 71 | 3.81 cm |
+| overhang | goal | 165 | 18.55 cm |
+| range-noise | no_feasible_subgoal | 1 | 18.55 cm |
+| rock | goal | 164 | 9.06 cm |
+| slip | goal | 202 | 18.55 cm |
+| uncertainty | goal | 165 | 18.55 cm |
+| zero-delay | goal | 154 | 18.55 cm |
+
+The rock and moving target are opaque box proxies, the grass consists of low tufts, and the overhead obstacle is a raised box. These experiments test geometry only. Traversability of vegetation, object classification and dynamic collision avoidance remain open. The slip estimator measures longitudinal traction only. It worsened the result on this particular patch. The uncertainty-speed switch had the same completion time as the reference in this case. No gain is established.
+
+## Isolated timing
+
+The adaptive profile spent 8.09 s in GP observation, 6.99 s in NMPC solves and 4.44 s constructing local terrain over 92 ticks. Separately, synthetic scan generation took 26.96 s and is excluded from the navigation budget.
+
+Map 1, seed 7, three controllers run sequentially after all concurrent benchmark workers completed. Compute covers the navigation call only. The independent cProfile pass is used for attribution; its wall times include instrumentation overhead.
+
+| Controller | Goal status | Mean | p95 | Ticks above 100 ms |
+|---|---|---:|---:|---:|
+| adaptive | retreat_blocked | 195.9 ms | 479.1 ms | 61/92 |
+| continuous | goal | 290.1 ms | 405.2 ms | 138/142 |
+| pid | goal | 161.5 ms | 224.2 ms | 98/100 |
+
+[Stress scenario logs and isolated timing profile](stress-and-timing.zip). The stress summaries include the exact options for replay.
