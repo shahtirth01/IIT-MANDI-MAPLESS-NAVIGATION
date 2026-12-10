@@ -202,3 +202,7 @@ In the CSV, `direct_clear_m` gives the contiguous verified distance along the go
 In the seed-7 finite-ditch run, the first target was 8.56° off the goal bearing while the near edge was 13 m ahead. The first scan verified 8.25 m of the direct corridor. At x = 13.02 m the vehicle centre was at y = 5.27 m. No raw return inside the monitored goal corridor crossed the low-return diagnostic threshold during that run. The observation supports early avoidance of an unverified route, not an estimate of the ditch depth or a universal detection distance.
 
 In the seed-7 alley, the first retreat began at x = 21.55 m. The first saved fork was near x = 3.66 m, and the first reranked target was about 22.6° off the goal bearing. A second shorter retreat was needed before the vehicle completed the detour. An independent post-run check sampled the driven centreline at intervals of at most 3 cm and subtracted the circumscribed vehicle radius from distance to the true hazard rectangles. Estimated minimum body clearance was 2.25 m in the finite ditch and 2.86 m in the alley (seed 7). No live CARLA or physical-vehicle validation has been performed.
+
+## Supplied terrain atlas
+
+The [image-based challenge](image_suite/README.md) evaluates ten separate terrains with the endpoints marked in the supplied figure and three LiDAR seeds each. Its panel numbers 11–20 refer to that figure.
