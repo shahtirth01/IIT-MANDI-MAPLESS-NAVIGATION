@@ -71,3 +71,7 @@ Separate image-derived height fields supply the simulated sensor for the additio
 ## Heading-dependent pitch and roll
 
 The optional --heading-aware variant applies pitch and roll limits in body coordinates to observed slope estimates. It retains the original footprint inflation, roughness, step, support and clearance criteria. A cached distance field per 5-degree heading bin bounds projected gradients over the bin. Predicted motion uses its yaw; straight candidate corridors use the corridor heading. Tilted synthetic scans in this variant use an attitude rotation whose local tangent matches the terrain gradient. This models attitude for sensing and traversability; the motion integrator remains planar. The paired atlas study isolates the heading mask from the change to four-sector, ideal-IMU scanning. See image_suite/heading-test.
+
+## MentorPi shadow input
+
+Instead of the paper's 3D LiDAR input, the ROS 2 shadow adapter fits the terrain GP to depth-camera XYZ observations and excludes occupied planar LiDAR endpoint cells before footprint inflation. TF supplies timestamped odometry-frame poses. The ROS adapter scales physical metres into the miniature simulation convention and reports nominal forward/yaw motion with zero lateral velocity. Paper thresholds and motion assumptions have not been calibrated to this sensor pair. Local tests exercise point decoding, frame transforms and obstacle exclusion. Live ROS timing and real sensor behaviour remain unverified.

@@ -493,7 +493,7 @@ class SparseTerrainGP:
 
 class LocalTerrain:
     """Local raster rebuilt from current returns; unseen terrain and raw breaks remain excluded."""
-    def __init__(self, world, predicted, trusted, state, c, history=()):
+    def __init__(self, world, predicted, trusted, state, c, history=(), obstacle_xy=None):
         self.c = c
         n = int(np.ceil(c.grid_extent/c.grid_step))
         self.origin = state[:2] - n*c.grid_step
@@ -550,6 +550,10 @@ class LocalTerrain:
             variance = np.bincount(cells, z*z, minlength=count)/divisor - mean**2
             valid &= (hits < 3) | (variance <= (.5*c.step_max)**2)
         mask = valid.reshape(self.shape)
+        if obstacle_xy is not None:
+            cells = np.rint((obstacle_xy-self.origin)/c.grid_step).astype(int)
+            cells = cells[((cells >= 0) & (cells < self.shape)).all(axis=1)]
+            mask[cells[:, 0], cells[:, 1]] = False
         mask[[0, -1], :] = False
         mask[:, [0, -1]] = False
         self.slope = self.slope.reshape(*self.shape, 2)
@@ -916,7 +920,7 @@ class Navigator:
         self.recent_elevations = deque(maxlen=c.elevation_history)
         self.routes = RouteRecovery(c) if c.recovery else None
 
-    def act(self, scan, sensor, state):
+    def act(self, scan, sensor, state, obstacle_xy=None):
         c, gp = self.c, self.gp
         self.tick += 1
         record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
@@ -956,7 +960,7 @@ class Navigator:
             _, predicted, trusted = gp.observe(world)
             self.counts["gp_updates"] += 1
             record["gp_update"] = 1
-        terrain = LocalTerrain(world, predicted, trusted, state, c, self.recent_elevations)
+        terrain = LocalTerrain(world, predicted, trusted, state, c, self.recent_elevations, obstacle_xy)
         if getattr(self, "capture_terrain", False):
             self.last_terrain = terrain
             self.last_world = world

@@ -206,3 +206,7 @@ In the seed-7 alley, the first retreat began at x = 21.55 m. The first saved for
 ## Supplied terrain atlas
 
 The [image-based challenge](image_suite/README.md) evaluates ten separate terrains with the endpoints marked in the supplied figure and three LiDAR seeds each. Its panel numbers 11–20 refer to that figure.
+
+## MentorPi ROS 2 sensor replay
+
+The [MentorPi adapter](MENTORPI.md) combines native planar LiDAR obstacle returns with depth-camera terrain observations and emits diagnostic-only navigation proposals.
