@@ -22,12 +22,12 @@ python iit_mandi_navigation.py --scene ditch --output runs/ditch
 
 The full-size rolling scene starts at (0, 0) facing +x and aims for (16, 2) metres. Use `--goal X Y`, `--ticks N`, `--seed N`, `--scene flat|rolling|obstacle|ditch`, and `--mode adaptive|continuous|pid|compare`. Each summary reports the actual termination reason. `goal` means the commanded speed has reached zero inside the capture radius in the synthetic plant. `tick_limit`, `infeasible_nmpc`, `insufficient_scan`, `motion_rejected`, and `no_feasible_subgoal` are distinct outcomes. Each CSV logs the pre-action state, command, scan KL, update flag, solver call, selected goal, estimated footprint clearance, and wall-clock time spent on navigation. A blank first KL means no posterior existed. JSON also counts reused commands and solver failures. Reusing an output directory overwrites files for the same scene/mode.
 
-## Ten miniature terrain maps
+## Twenty miniature terrain maps
 
-The default simulation chooses one of ten fixed 2 m × 2 m height fields uniformly, draws a start and goal from clear approach zones at opposite ends, points the vehicle toward its goal and starts it at rest. A map number fixes the geometry. The map seed fixes the endpoints on that map and the random map draw. The separate LiDAR noise seed defaults to 7. Comparison mode gives every controller the same draw.
+The default simulation chooses one of twenty 2 m × 2 m height fields uniformly, draws a start and goal from clear approach zones at opposite ends, points the vehicle toward its goal and starts it at rest. Maps 1–19 have fixed geometry. On Map 20 the map seed also draws new gate openings and a hill. The map seed fixes the endpoints on that map and the random map draw. The separate LiDAR noise seed defaults to 7. Comparison mode gives every controller the same draw.
 
 ```sh
-# Generate the ten terrains and check their geometry before running a controller.
+# Generate the twenty terrains and check their geometry before running a controller.
 python iit_mandi_navigation.py --terrain-only --map-seed 7 --output runs/terrain --plot
 # Pick a random map and drive. The JSON summary includes the map number and arena_seed.
 python iit_mandi_navigation.py --output runs/random --plot
@@ -39,7 +39,30 @@ python iit_mandi_navigation.py --terrain-only --calibrate-kl --map-seed 7001 --o
 
 ![Ten miniature height fields with seed-7 start and goal markers](docs/terrain_maps.png)
 
-Open `terrain_maps.png` for all ten height fields. The blue dot marks the start and the star marks the goal. Each course has smooth hills, a rolling surface, and one to three narrow crossings between rectangular ditches. The JSON reports the actual endpoint separation, minimum opening width, a slope bound on smooth ground, and the clearance along a geometric reference through the openings. Only the simulated sensor, renderer and independent evaluator can access the terrain geometry. The planner receives scans and a destination. A drivable opening can still be rejected when the scan provides insufficient support.
+The preview above shows the original ten height fields. The blue dot marks the start and the star marks the goal. Each original course has smooth hills, a rolling surface, and one to three narrow crossings between rectangular ditches. The JSON reports the actual endpoint separation, minimum opening width, a slope bound on smooth ground, and the clearance along a geometric reference through the openings. Only the simulated sensor, renderer and independent evaluator can access the terrain geometry. The planner receives scans and a destination. A drivable opening can still be rejected when the scan provides insufficient support.
+
+### Additional evaluation maps
+
+![Ten additional terrains at seed 7](docs/additional_terrain.png)
+
+Maps 11–20 exercise terrain and geometry beyond the ten layouts used for KL calibration. The 5 cm clearance requirement and KL threshold of 375 apply throughout. Difficulty labels describe the design challenge.
+
+| ID | Terrain | Intended challenge |
+|---:|---|---|
+| 11 | Open rise | Easy control case, rolling ground without gates |
+| 12 | Raised gateway | Easy, broad opening between positive steps |
+| 13 | Cross-slope traverse | Moderate, 12.4° cross-slope with a ditch gate |
+| 14 | Mixed banks | Moderate, two offset openings between raised and recessed banks |
+| 15 | Uphill pinch | Hard, 15.1° ascent through a 36 cm gap |
+| 16 | Offset raised chicane | Hard, two staggered gates with positive steps |
+| 17 | Three-width slot | Clearance stress test, 18 cm opening |
+| 18 | Near-limit traverse | Hard, 27.0° cross-slope against a 28.65° nominal limit |
+| 19 | One-and-half-width slot | Clearance stress test, 9 cm opening |
+| 20 | Seeded mixed terrain | Variable, two mixed gates and a hill drawn from the map seed |
+
+The [paired validation report](review-evidence/terrain-validation/README.md) covers revised recovery, the GP correction ablation, pose drift, rolling scans and local elevation memory. Reproduce the matrix with `python terrain_validation.py --output runs/terrain-validation`.
+
+The conservative disc footprint needs about 26.2 cm between banks including clearance on both sides. Maps 17 and 19 therefore test whether the vehicle stops before entering an inadmissible opening. A geometric witness on the other eight layouts checks space for that disc, without guaranteeing the path is observable or dynamically feasible. `--terrain-only --calibrate-kl` still uses maps 1–10 exclusively.
 
 | Initial setting | Miniature arena value |
 |---|---:|
@@ -77,7 +100,7 @@ One adaptive recovery run on every map with map seed 7 and sensor seed 7. Cleara
 
 ## Reproduce and compare controllers
 
-The table above is a historical single-seed observation. A separate reviewer reported 26 goals in 30 runs, including two failures on Map 4. The reviewer's logs and environment were unavailable for verification. The ten layouts were also used to select KL = 375. Additional endpoint seeds on those layouts measure repeatability within the layouts. Generalization needs fresh layouts with a threshold frozen in advance.
+The historical table reports a single run per layout. The archived multi-seed benchmark below gives one row per controller, layout and seed. Maps 1–10 were also used for KL calibration.
 
 For the reference package versions use `python -m pip install -r requirements-reference.txt` in a Python 3.12 environment. To diagnose a replay, run `python compare_traces.py reference.csv candidate.csv`. It reports the earliest differing decision or motion value and ignores timing.
 
@@ -89,11 +112,11 @@ Run the paired benchmark from the project folder:
 
 Each map and seed gets adaptive, continuous NMPC and PID with the same starting pose, goal, sensor seed and recovery setting. Each controller drives its own trajectory. Use a fresh output directory per experiment. Add `--no-recovery` for a paired recovery ablation, `--always-update` to isolate event scheduling while keeping adaptive GP memory, or `--dropout .3` or `--range-jitter .05` for separate sensor experiments. Range jitter uses internal full-scale metres, so .05 corresponds to 1.67 mm at miniature scale. Controller timing excludes scan generation. Compare p95 latency and missed tick budgets alongside goal rate and clearance. A stopped robot can have excellent clearance.
 
-The [90-run benchmark report](review-evidence/multiseed-7-9/README.md) covers all ten maps, seeds 7–9, and all three controllers. It includes every outcome and the raw tick logs.
+The [90-run benchmark report](review-evidence/multiseed-7-9/README.md) covers the original ten maps, seeds 7–9, and all three controllers. It includes every outcome and the raw tick logs.
 
 ### Paired Map 1 replay
 
-Map 1, endpoint and sensor seeds both 7, guarded recovery, 500-tick cap, default sensor. All three modes ran locally against the same layout and endpoints. The archived CSVs and summaries are in `review-evidence/map1-reference` in the review download.
+Map 1, endpoint and sensor seeds both 7, guarded recovery, 500-tick cap, default sensor. All three modes ran locally against the same layout and endpoints. The [reference traces and summaries](review-evidence/map1-reference) include all three controllers.
 
 | Controller | Outcome | Ticks | Minimum footprint clearance bound (m) |
 |---|---|---:|---:|
@@ -101,7 +124,7 @@ Map 1, endpoint and sensor seeds both 7, guarded recovery, 500-tick cap, default
 | Continuous NMPC | goal | 142 | 0.100 |
 | PID | goal | 100 | 0.094 |
 
-The blocked adaptive run spent fewer ticks because it stopped early. The user's separate adaptive replay reached the goal in 189 ticks. Establish code and environment identity before attributing the discrepancy to Python or numerical libraries.
+Timing and tick counts depend on termination. Compare completion and clearance alongside compute time.
 
 ## From a scan to one control action
 
@@ -113,7 +136,7 @@ The blocked adaptive run spent fewer ticks because it stopped early. The user's 
 6. **Optimize, Eqs. 11–14.** The SciPy SLSQP direct-shooting solver predicts all 15 states and uses three blocks of speed/steering increments. Its objective includes position, heading, control effort, control variation, terrain cost, terminal position and terminal speed. Constraints include absolute inputs, input increments, lateral acceleration, footprint clearance and a terminal position ball. Hard pitch/roll bounds are included through the clearance field's admissible terrain mask. Validate every returned constraint before accepting a solution. Inside the final capture region, ramp the speed command to zero. A rejected next motion or failed solve issues an immediate stop command; physical stopping distance is outside the kinematic demo.
 7. **Compare.** Adaptive NMPC, continuously updated NMPC and a tuned two-loop PID baseline share observations, candidate generation, footprint checks and goal conditions. The PID gains are implementation choices. The base planner ends the run if it cannot find a reachable direction. The optional recovery experiment below adds rerouting and backtracking.
 
-### Parameters to discuss with the lab
+### Model parameters
 
 | From the paper | Choices made for the runnable implementation |
 |---|---|

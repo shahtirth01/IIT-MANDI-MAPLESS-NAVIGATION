@@ -25,6 +25,11 @@ class Config:
     range_jitter: float = .012  # synthetic sensor, internal full-scale metres
     dropout: float = 0.0
     always_update: bool = False
+    legacy_retreat: bool = False
+    gp_correction: bool = True
+    odom_step_std: float = 0.
+    scan_sectors: int = 1
+    elevation_history: int = 0
     # Reported in Section V
     dt: float = .10
     wheelbase: float = 3.807
@@ -123,24 +128,43 @@ ARENA_LAYOUTS = (
     ("Ridge gap", ((.98, 1.14, .50),)),
     ("Low saddle", ((.81, .88, .53), (1.30, 1.03, .61))),
     ("Rolling chicane", ((.69, 1.08, .55), (1.05, .92, .56), (1.39, .99, .54))),
+    ("Open rise", ()),
+    ("Raised gateway", ((1., 1.05, .66),)),
+    ("Cross-slope traverse", ((1., .93, .59),)),
+    ("Mixed banks", ((.77, 1.07, .46), (1.29, .94, .46))),
+    ("Uphill pinch", ((1., 1., .36),)),
+    ("Offset raised chicane", ((.75, .81, .44), (1.29, 1.18, .44))),
+    ("Three-width slot", ((1., 1., .18),)),
+    ("Near-limit traverse", ((1., 1., .48),)),
+    ("One-and-half-width slot", ((1., 1., .09),)),
+    ("Seeded mixed terrain", ((.76, 1., .48), (1.28, 1., .46))),
 )
 
 
 class MiniArena:
     """Finite height field for the simulated sensor and offline evaluation only."""
-    def __init__(self, number):
+    def __init__(self, number, terrain_seed=0):
         self.number = number
         self.name, self.gates = ARENA_LAYOUTS[number-1]
         self.turns = (number-1) % 4
         rng = np.random.default_rng(48100 + number)
         self.hills = [(rng.uniform(.35, 1.65), rng.uniform(.65, 1.35),
                        rng.uniform(.026, .047), rng.uniform(.31, .48)) for _ in range(2)]
+        self.grade_x, self.grade_y = {13: (0., .22), 15: (.27, 0.), 18: (0., .51)}.get(number, (0., 0.))
+        if number in (13, 15, 18):
+            self.hills = []
+        if number == 20:
+            rng = np.random.default_rng([terrain_seed, 20, 48100])
+            self.gates = tuple((x, rng.uniform(.84, 1.16), rng.uniform(.42, .56)) for x, _, _ in self.gates)
+            self.hills = [(rng.uniform(.5, 1.5), rng.uniform(.6, 1.4), rng.uniform(.04, .07), .4)]
         self.phase = rng.uniform(-np.pi, np.pi)
-        self.ditches = []
+        self.barriers = []
         for x, mid, gap in self.gates:
             for bottom, top in ((0., mid-gap/2), (mid+gap/2, ARENA_SIZE)):
                 half = rng.uniform(.045, .070)
-                self.ditches.append((x-half, x+half, bottom, top, rng.uniform(.072, .10)))
+                depth = rng.uniform(.072, .10)
+                raised = number in (12, 16) or (number in (14, 20) and len(self.barriers) % 3 == 0)
+                self.barriers.append((x-half, x+half, bottom, top, -depth if raised else depth))
 
     def rotate(self, x, y, turns):
         for _ in range(turns % 4):
@@ -150,9 +174,11 @@ class MiniArena:
     def height(self, x, y):
         x, y = self.rotate(x, y, -self.turns)
         h = .012*np.sin(4*x+self.phase)*np.cos(3*y)
+        if self.grade_x or self.grade_y:
+            h = self.grade_x*(x-1.) + self.grade_y*(y-1.)
         for cx, cy, peak, width in self.hills:
             h = h + peak*np.exp(-((x-cx)**2+(y-cy)**2)/(2*width**2))
-        for left, right, bottom, top, depth in self.ditches:
+        for left, right, bottom, top, depth in self.barriers:
             h = h - depth*((x >= left) & (x <= right) & (y >= bottom) & (y <= top))
         return np.where((x >= 0) & (x <= ARENA_SIZE) & (y >= 0) & (y <= ARENA_SIZE), h, -np.inf)
 
@@ -166,7 +192,7 @@ class MiniArena:
     def clearance(self, xy):
         x, y = self.rotate(*np.asarray(xy).T, -self.turns)
         distance = np.minimum.reduce([x, y, ARENA_SIZE-x, ARENA_SIZE-y])
-        for left, right, bottom, top, _ in self.ditches:
+        for left, right, bottom, top, _ in self.barriers:
             dx = np.maximum(np.maximum(left-x, x-right), 0.)
             dy = np.maximum(np.maximum(bottom-y, y-top), 0.)
             distance = np.minimum(distance, np.hypot(dx, dy))
@@ -180,13 +206,16 @@ class MiniArena:
         radius = .5*math.hypot(c.width, c.length)/ARENA_SCALE
         clearance = float(np.min(self.clearance(path)) - radius - .5*spacing)
         slope_bound = .012*5 + sum(peak/(width*math.sqrt(math.e)) for _, _, peak, width in self.hills)
+        if self.grade_x or self.grade_y:
+            slope_bound = math.hypot(self.grade_x, self.grade_y)
         distance = float(norm(goal-start))
-        if not (c.tolerance/ARENA_SCALE < distance < 2. and clearance >= c.clearance/ARENA_SCALE
+        if not (c.tolerance/ARENA_SCALE < distance < 2. and (self.number in (17, 19) or clearance >= c.clearance/ARENA_SCALE)
                 and math.atan(slope_bound) < min(c.pitch_max, c.roll_max)
-                and min(d[-1] for d in self.ditches) > c.step_max/ARENA_SCALE):
+                and all(abs(d[-1]) > c.step_max/ARENA_SCALE for d in self.barriers)):
             raise ValueError(f"arena {self.number}: endpoint or terrain validation failed")
         return dict(map_id=self.number, name=self.name, start_xy_m=start.tolist(), goal_xy_m=goal.tolist(),
-                    separation_m=distance, min_gap_m=min(g[2] for g in self.gates),
+                    separation_m=distance, min_gap_m=min((g[2] for g in self.gates), default=None),
+                    clearance_feasible_by_witness=clearance >= c.clearance/ARENA_SCALE,
                     witness_footprint_clearance_m=clearance, smooth_slope_bound_deg=math.degrees(math.atan(slope_bound)))
 
     def draw(self, ax):
@@ -220,9 +249,9 @@ def inspect_arenas(seed, output, plot, calibrate=False):
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        fig, axes = plt.subplots(2, 5, figsize=(15, 6.6), layout="constrained")
-    for i in range(1, len(ARENA_LAYOUTS)+1):
-        arena = MiniArena(i)
+        fig, axes = plt.subplots(2 if calibrate else 4, 5, figsize=(15, 6.6 if calibrate else 13.2), layout="constrained")
+    for i in range(1, 11 if calibrate else len(ARENA_LAYOUTS)+1):
+        arena = MiniArena(i, seed)
         start, goal = arena.endpoints(seed)
         configs.append(arena.validate(start, goal, Config()))
         if calibrate:
@@ -284,13 +313,19 @@ class SyntheticLidar:
             return h + 2.3 * (((x - 9.) / 1.8)**2 + ((y - 1.) / 1.4)**2 < 1.)
         return h
 
-    def scan(self, state):
+    def scan(self, state, beams=None, tilt=None):
         x, y, yaw = state
         sensor = np.array([x, y, self.height(x, y) + self.c.sensor_height, yaw])
         # Vectorized ray marching with bisection at the first crossing.
-        a = self.az + yaw
-        dirs = np.column_stack((np.cos(a)*np.cos(self.el), np.sin(a)*np.cos(self.el),
-                                np.sin(self.el)))
+        az = self.az if beams is None else self.az[beams]
+        el = self.el if beams is None else self.el[beams]
+        a = az + yaw
+        dirs = np.column_stack((np.cos(a)*np.cos(el), np.sin(a)*np.cos(el),
+                                np.sin(el)))
+        if tilt is not None:
+            dirs[:, :2] = dirs[:, :2] @ rotation(yaw)
+            dirs = dirs @ tilt.T
+            dirs[:, :2] = dirs[:, :2] @ rotation(yaw).T
         active = np.arange(len(dirs))
         hits = np.full(len(dirs), np.nan)
         if isinstance(self.scene, MiniArena):
@@ -328,7 +363,29 @@ class SyntheticLidar:
             keep = self.rng.random(len(dist)) >= self.c.dropout
             local_dirs, dist = local_dirs[keep], dist[keep]
         local_dirs[:, :2] = local_dirs[:, :2] @ rotation(yaw)
+        if tilt is not None:
+            local_dirs = local_dirs @ tilt
         return local_dirs * dist[:, None], sensor
+
+    def rolling_scan(self, previous, current, previous_error, current_error):
+        from scipy.spatial.transform import Rotation
+        n = self.c.scan_sectors
+        packets = []
+        for sector in range(n):
+            t = (sector + .5)/n
+            pose = previous + t*(current-previous)
+            pose[2] = previous[2] + t*wrap(current[2]-previous[2])
+            x, y, yaw = pose
+            grad = np.array([self.height(x+.1, y)-self.height(x-.1, y),
+                             self.height(x, y+.1)-self.height(x, y-.1)])/.2
+            forward, left = grad @ rotation(yaw)
+            tilt = Rotation.from_euler("yx", [-np.arctan(forward), np.arctan(left)]).as_matrix()
+            beams = np.flatnonzero(((self.az+np.pi)*n/(2*np.pi)).astype(int) == sector)
+            body, sensor = self.scan(pose, beams, tilt)
+            sensor[:2] += (1-t)*previous_error + t*current_error
+            packets.append(to_world(body @ tilt.T, sensor))
+        anchor = np.r_[current[:2]+current_error, self.height(*current[:2])+self.c.sensor_height, current[2]]
+        return to_sensor(np.vstack(packets), anchor), anchor
 
 
 class SparseTerrainGP:
@@ -420,7 +477,7 @@ class SparseTerrainGP:
 
 class LocalTerrain:
     """Local raster rebuilt from current returns; unseen terrain and raw breaks remain excluded."""
-    def __init__(self, world, predicted, trusted, state, c):
+    def __init__(self, world, predicted, trusted, state, c, history=()):
         self.c = c
         n = int(np.ceil(c.grid_extent/c.grid_step))
         self.origin = state[:2] - n*c.grid_step
@@ -445,9 +502,10 @@ class LocalTerrain:
                 # Preserve directly measured ground around depth discontinuities. The GP
                 # only adjusts a measured return where it has support and agrees.
                 trusted_pts = world.copy()
-                trusted_pts[trusted] += .2*(predicted[trusted]-world[trusted])
+                if c.gp_correction:
+                    trusted_pts[trusted] += .2*(predicted[trusted]-world[trusted])
             else:
-                trusted_pts = .8*world[trusted] + .2*predicted[trusted]
+                trusted_pts = (.8*world[trusted] + .2*predicted[trusted]) if c.gp_correction else world[trusted]
             dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
             dp, ip = dp.reshape(count, -1), ip.reshape(count, -1)
             pts = trusted_pts[ip]
@@ -463,6 +521,19 @@ class LocalTerrain:
                      & (dp.max(axis=1) <= c.support_radius) & (np.linalg.eigvalsh(gram)[:, 0] > .001)
                      & (np.arctan(norm(self.slope)) <= min(c.pitch_max, c.roll_max))
                      & (self.jump <= c.step_max) & (self.rough <= c.rough_max))
+        if history:
+            # Re-bin recent measured elevations on the current local grid.
+            # A stale observation may veto a cell but cannot certify unseen space.
+            points = np.vstack(history)
+            ij = np.rint((points[:, :2]-self.origin)/c.grid_step).astype(int)
+            inside = ((ij >= 0) & (ij < self.shape)).all(axis=1)
+            cells = np.ravel_multi_index(ij[inside].T, self.shape)
+            z = points[inside, 2]
+            hits = np.bincount(cells, minlength=count)
+            divisor = np.maximum(hits, 1)
+            mean = np.bincount(cells, z, minlength=count)/divisor
+            variance = np.bincount(cells, z*z, minlength=count)/divisor - mean**2
+            valid &= (hits < 3) | (variance <= (.5*c.step_max)**2)
         mask = valid.reshape(self.shape)
         mask[[0, -1], :] = False
         mask[:, [0, -1]] = False
@@ -742,7 +813,7 @@ class RouteRecovery:
             return True
         return False
 
-    def backtrack(self, state, last, terrain, tick):
+    def backtrack(self, state, last, terrain, tick, diagnostics=None):
         c, point = self.c, self.retreat
         remaining = norm(state[:2]-point.xy)
         if remaining <= .26 and abs(last[0]) <= c.acceleration*c.dt:
@@ -756,7 +827,15 @@ class RouteRecovery:
             self.cursor -= 1
         waypoint = self.trail[self.cursor]
         delta = (waypoint-state[:2]) @ rotation(state[2])
-        if delta[0] >= 0 or terrain.path(state[:2], waypoint) is None:
+        if diagnostics is not None:
+            diagnostics["retreat_pose_margin_m"] = float(terrain.margins(state[:2])[0])
+        if delta[0] >= 0:
+            if diagnostics is not None:
+                diagnostics["retreat_guard"] = "waypoint_not_behind"
+            return np.zeros(2), "retreat_blocked"
+        if c.legacy_retreat and terrain.path(state[:2], waypoint) is None:
+            if diagnostics is not None:
+                diagnostics["retreat_guard"] = "legacy_waypoint_path"
             return np.zeros(2), "retreat_blocked"
         curvature = 2*delta[1]/max(.01, delta@delta)
         desired = np.clip(np.arctan(c.wheelbase*curvature), -c.steer_max, c.steer_max)
@@ -764,7 +843,18 @@ class RouteRecovery:
         target_speed = -min(c.reverse_speed, np.sqrt(2*c.acceleration*max(0.,remaining-.20)),
                             norm(delta)/c.dt)
         speed = last[0] + np.clip(target_speed-last[0], -c.acceleration*c.dt,c.acceleration*c.dt)
-        return np.array([speed, steer]), "backtrack"
+        control = np.array([speed, steer])
+        nxt = step(state, control, c)
+        samples = np.linspace(state[:2], nxt[:2], 5)
+        reserve = norm(nxt[:2]-state[:2])/8
+        surplus = float(np.min(terrain.margins(samples)) - reserve)
+        if diagnostics is not None:
+            diagnostics["retreat_swept_surplus_m"] = surplus
+        if surplus < 0:
+            if diagnostics is not None:
+                diagnostics["retreat_guard"] = "next_motion_clearance"
+            return np.zeros(2), "retreat_blocked"
+        return control, "backtrack"
 
 
 class Navigator:
@@ -781,13 +871,14 @@ class Navigator:
         self.last = np.zeros(2)
         self.counts = Counter()
         self.tick = 0
+        self.recent_elevations = deque(maxlen=c.elevation_history)
         self.routes = RouteRecovery(c) if c.recovery else None
 
     def act(self, scan, sensor, state):
         c, gp = self.c, self.gp
         self.tick += 1
         record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
-                      sub_y=None, clearance_m=None)
+                      sub_y=None, clearance_m=None, retreat_pose_margin_m=None, retreat_swept_surplus_m=None, retreat_guard="")
         def stop(reason):
             self.buffer.clear()
             self.hold_ticks = 0
@@ -823,7 +914,9 @@ class Navigator:
             _, predicted, trusted = gp.observe(world)
             self.counts["gp_updates"] += 1
             record["gp_update"] = 1
-        terrain = LocalTerrain(world, predicted, trusted, state, c)
+        terrain = LocalTerrain(world, predicted, trusted, state, c, self.recent_elevations)
+        if c.elevation_history:
+            self.recent_elevations.append(world.copy())
         routes = self.routes
         if routes is not None and not capturing:
             direction = (self.goal-state[:2])/norm(self.goal-state[:2])
@@ -855,7 +948,7 @@ class Navigator:
             self.buffer.clear()
             self.active_goal = routes.retreat.xy.copy()
             record.update(checkpoint_x=self.active_goal[0], checkpoint_y=self.active_goal[1])
-            control, reason = routes.backtrack(state, self.last, terrain, self.tick)
+            control, reason = routes.backtrack(state, self.last, terrain, self.tick, record)
             if reason in ("decision_reached", "retreat_blocked"):
                 return stop(reason)
             self.buffer.append(control)
@@ -951,10 +1044,21 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
     state = np.zeros(3) if start_state is None else start_state.copy()
     rows = []
     status = "tick_limit"
+    previous = state.copy()
+    error = np.zeros(2)
+    odometry = np.random.default_rng([seed, 495])
     for _ in range(ticks):
-        scan, sensor = sim.scan(state)
+        next_error = error + odometry.normal(0., c.odom_step_std, 2) if rows and c.odom_step_std else error
+        estimate = state.copy()
+        estimate[:2] += next_error
+        if c.scan_sectors > 1:
+            scan, sensor = sim.rolling_scan(previous, state, error, next_error)
+        else:
+            scan, sensor = sim.scan(state)
+            sensor[:2] += next_error
+        previous, error = state.copy(), next_error
         start = time.perf_counter()
-        u, row = nav.act(scan, sensor, state)
+        u, row = nav.act(scan, sensor, estimate)
         elapsed = 1000*(time.perf_counter()-start)
         row.update(x=state[0], y=state[1], yaw=state[2], speed=u[0], steer=u[1], compute_ms=elapsed)
         rows.append(row)
@@ -962,6 +1066,8 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
             status = row["event"]
             break
         state = step(state, u, c)
+    if status == "goal" and norm(goal-state[:2]) > c.tolerance:
+        status = "estimated_goal_only"
     summary = dict(scene=scene, mode=mode, status=status, ticks=len(rows),
                    sim_seconds=sum(r["event"] in MOVING
                                    for r in rows)*c.dt,
@@ -993,7 +1099,7 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
                 summary[key] /= ARENA_SCALE
         for r in rows:
             for key in ("x", "y", "speed", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
-                        "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
+                        "retreat_pose_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
                 if r.get(key) is not None:
                     r[key] /= ARENA_SCALE
     return summary, rows
@@ -1103,7 +1209,7 @@ def carla_run(host, port, role, mode, ticks, goal, c):
 
 def self_test():
     c = Config()
-    for number in range(1, 11):
+    for number in range(1, len(ARENA_LAYOUTS)+1):
         arena = MiniArena(number)
         for seed in (0, 7, 2026):
             start, goal = arena.endpoints(seed)
@@ -1111,7 +1217,7 @@ def self_test():
             assert np.array_equal(start, MiniArena(number).endpoints(seed)[0])
         assert not np.array_equal(start, arena.endpoints(7)[0])
         assert not np.isfinite(arena.height(-.1, .5))
-    print("PASS: ten bounded terrain maps, seeded endpoints and footprint-clear passages.")
+    print("PASS: twenty bounded terrain maps and seeded endpoints.")
     s = np.array([2., 1., 1.])
     assert np.allclose(step(s, [0., .5], c), s)
     assert np.allclose(step(np.array([0., 0., np.pi/2]), [2., 0.], c), [0., .2, np.pi/2])
@@ -1185,10 +1291,10 @@ def self_test():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scene", choices=["flat", "rolling", "ditch", "obstacle", "ditch-passage", "dead-end"])
-    parser.add_argument("--map", choices=["random", *(str(i) for i in range(1, 11))],
+    parser.add_argument("--map", choices=["random", *(str(i) for i in range(1, len(ARENA_LAYOUTS)+1))],
                         help="2 m arena: random (default) or fixed map number 1..10")
     parser.add_argument("--map-seed", type=int, help="Replay map selection and random endpoints")
-    parser.add_argument("--terrain-only", action="store_true", help="Generate and validate all ten arenas without driving")
+    parser.add_argument("--terrain-only", action="store_true", help="Generate and validate all twenty arenas without driving")
     parser.add_argument("--calibrate-kl", action="store_true", help="With --terrain-only, score repeat and displaced scans")
     parser.add_argument("--mode", choices=["adaptive", "continuous", "pid", "compare"], default="adaptive")
     parser.add_argument("--recovery", action=argparse.BooleanOptionalAction, default=None, help="Use scan-ranked arcs and decision-point backtracking")
@@ -1198,6 +1304,11 @@ def main():
                         help="Maximum local recovery preview distance in metres")
     parser.add_argument("--goal", type=float, nargs=2, default=None, metavar=("X","Y"))
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--elevation-history", type=int, choices=range(9), default=0, help="Number of prior scans contributing a local elevation variance veto")
+    parser.add_argument("--legacy-retreat", action="store_true", help="Replay the original waypoint-path gate")
+    parser.add_argument("--no-gp-correction", action="store_true", help="Disable GP displacement only; retain fit, trust and trigger")
+    parser.add_argument("--odom-step-std", type=float, default=0., help="Synthetic odometry random walk per tick, internal metres per horizontal axis")
+    parser.add_argument("--scan-sectors", type=int, default=1, choices=(1, 2, 4, 8), help="2 or more enables rolling acquisition, terrain attitude and IMU leveling")
     parser.add_argument("--always-update", action="store_true", help="Refit the adaptive GP on every eligible scan, retaining adaptive memory")
     parser.add_argument("--range-jitter", type=float, default=.012, help="Synthetic range noise standard deviation in internal full-scale metres")
     parser.add_argument("--dropout", type=float, default=0., help="Probability of dropping each synthetic return")
@@ -1211,6 +1322,10 @@ def main():
     parser.add_argument("--ego-role", default="hero")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+    if args.odom_step_std < 0 or not np.isfinite(args.odom_step_std):
+        parser.error("odometry noise must be finite and nonnegative")
+    if (args.carla_host or args.terrain_only) and (args.odom_step_std or args.scan_sectors > 1):
+        parser.error("synthetic pose faults apply to driving simulations")
     if not (np.isfinite(args.range_jitter) and args.range_jitter >= 0 and 0 <= args.dropout <= 1):
         parser.error("range jitter must be finite and nonnegative; dropout must be in [0, 1]")
     if (args.carla_host or args.terrain_only) and (args.range_jitter != .012 or args.dropout):
@@ -1228,7 +1343,7 @@ def main():
     if args.calibrate_kl and not args.terrain_only:
         parser.error("--calibrate-kl requires --terrain-only")
     if args.terrain_only and args.map is not None:
-        parser.error("--terrain-only generates all ten maps")
+        parser.error("--terrain-only generates the map suite")
     arena = None
     map_info = {}
     start_state = None
@@ -1239,8 +1354,8 @@ def main():
             inspect_arenas(map_seed, args.output, args.plot, args.calibrate_kl)
             return
         pick = args.map or "random"
-        number = int(np.random.default_rng(map_seed).integers(1, 11)) if pick == "random" else int(pick)
-        arena = MiniArena(number)
+        number = int(np.random.default_rng(map_seed).integers(1, len(ARENA_LAYOUTS)+1)) if pick == "random" else int(pick)
+        arena = MiniArena(number, map_seed)
         start, goal = arena.endpoints(map_seed)
         scale = ARENA_SCALE
         start_state = np.r_[start*scale, np.arctan2(*(goal-start)[::-1])]
@@ -1265,7 +1380,8 @@ def main():
     if args.carla_host and args.mode == "compare":
         parser.error("reset the CARLA world to the same start before each individual mode")
     c = replace(Config(), kl_threshold=args.kl, tolerance=tolerance, schedule=args.schedule,
-                recovery=recovery, always_update=args.always_update, route_lookahead=lookahead, range_jitter=args.range_jitter, dropout=args.dropout)
+                recovery=recovery, legacy_retreat=args.legacy_retreat, gp_correction=not args.no_gp_correction,
+                odom_step_std=args.odom_step_std, scan_sectors=args.scan_sectors, elevation_history=args.elevation_history, always_update=args.always_update, route_lookahead=lookahead, range_jitter=args.range_jitter, dropout=args.dropout)
     if arena:
         if tolerance/scale >= norm(goal-start):
             parser.error("the capture tolerance already covers this arena's start")
@@ -1281,7 +1397,7 @@ def main():
                                       args.ticks, np.array(args.goal), c)
         else:
             summary, rows = simulate(arena or args.scene, mode, args.seed, args.ticks, np.array(args.goal)*scale, c, start_state)
-            summary.update(map_info, range_jitter_internal_m=c.range_jitter, dropout=c.dropout,
+            summary.update(map_info, elevation_history=c.elevation_history, gp_correction=c.gp_correction, legacy_retreat=c.legacy_retreat, odom_step_std=c.odom_step_std, scan_sectors=c.scan_sectors, range_jitter_internal_m=c.range_jitter, dropout=c.dropout,
                            recovery=c.recovery, always_update=c.always_update, p95_compute_ms=float(np.percentile([r["compute_ms"] for r in rows], 95)),
                            over_budget_ticks=sum(r["compute_ms"] > 1000*c.dt for r in rows))
         print(json.dumps(summary, indent=2), flush=True)

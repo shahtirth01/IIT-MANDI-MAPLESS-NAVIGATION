@@ -47,3 +47,13 @@ With map and sensor seeds both 7, nine of ten navigation runs reached the goal. 
 The benchmark compares the three local implementations under matched endpoint and sensor seeds. It records non-goal outcomes and controller-only latency. Independent Bernoulli return dropout and configurable Gaussian range jitter are synthetic stress tests. Default jitter and the zero-dropout random stream are preserved. A paired local comparison cannot reproduce the paper's CARLA results. Layouts used to select 375 remain development data.
 
 The --always-update ablation forces the Eq. 6 event on each eligible scan while preserving the adaptive controller’s inducing history and forgetting settings. The continuous baseline changes those settings as well.
+
+## Additional evaluation terrain (Sec. V, simulated navigation experiments)
+
+Maps 11–20 extend the miniature height-field evaluation with raised banks, smooth grades, tight slots and terrain that varies by seed. Positive and negative steps share the post-run footprint clearance check. The planner receives only simulated observations, pose and goal. Two deliberately inadmissible openings probe safe refusal under the conservative disc rule. Report them separately from the eight layouts with clearance witnesses. Synthetic slopes affect ray intersections; the vehicle still uses planar motion. The original ten calibration maps and KL threshold of 375 were frozen before these runs.
+
+### Recovery and perception experiments
+
+The revised retreat evaluates the commanded reverse increment against the current scan using five swept samples and half-sample-spacing reserve, as for forward motion. A trail waypoint behind the vehicle remains mandatory. A new scan checks the next increment. The original whole-waypoint guard is selectable for causal replay. The per-tick pose margin and swept surplus use miniature metres on arena outputs.
+
+The displacement-only GP ablation retains Eq. 6 and GP fitting. An optional three-scan elevation history pools measured heights in local cells and vetoes high historical variance. Unknown cells still require current scan support. This adds short-term spatial memory beyond scan-only terrain gating. An opt-in horizontal odometry random walk perturbs the estimate given to the navigator. The simulator checks goal capture and geometric clearance against the true trajectory. Packetized scans simulate terrain-dependent pitch and roll at acquisition and compensate using ideal attitude and interpolated pose. Actuator, contact and inertial sensor dynamics remain idealized.

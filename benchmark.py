@@ -17,7 +17,7 @@ SIM = Path(__file__).with_name("iit_mandi_navigation.py").resolve()
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--maps", nargs="+", type=int, choices=range(1, 11), default=list(range(1, 11)))
+    parser.add_argument("--maps", nargs="+", type=int, choices=range(1, 21), default=list(range(1, 11)))
     parser.add_argument("--seeds", nargs="+", type=int, default=[7, 8, 9])
     parser.add_argument("--ticks", type=int, default=500)
     parser.add_argument("--dropout", type=float, default=0.)
