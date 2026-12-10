@@ -89,6 +89,8 @@ Run the paired benchmark from the project folder:
 
 Each map and seed gets adaptive, continuous NMPC and PID with the same starting pose, goal, sensor seed and recovery setting. Each controller drives its own trajectory. Use a fresh output directory per experiment. Add `--no-recovery` for a paired recovery ablation, `--always-update` to isolate event scheduling while keeping adaptive GP memory, or `--dropout .3` or `--range-jitter .05` for separate sensor experiments. Range jitter uses internal full-scale metres, so .05 corresponds to 1.67 mm at miniature scale. Controller timing excludes scan generation. Compare p95 latency and missed tick budgets alongside goal rate and clearance. A stopped robot can have excellent clearance.
 
+The [90-run benchmark report](review-evidence/multiseed-7-9/README.md) covers all ten maps, seeds 7–9, and all three controllers. It includes every outcome and the raw tick logs.
+
 ### Paired Map 1 replay
 
 Map 1, endpoint and sensor seeds both 7, guarded recovery, 500-tick cap, default sensor. All three modes ran locally against the same layout and endpoints. The archived CSVs and summaries are in `review-evidence/map1-reference` in the review download.
