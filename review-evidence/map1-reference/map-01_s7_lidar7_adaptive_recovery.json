@@ -1,0 +1,44 @@
+{
+  "scene": "map-01",
+  "mode": "adaptive",
+  "status": "retreat_blocked",
+  "ticks": 92,
+  "sim_seconds": 9.1,
+  "final_xy": [
+    1.18955828697614,
+    1.0260359054965489
+  ],
+  "goal_error_m": 0.512450825427705,
+  "path_m": 0.9091218142775772,
+  "gp_updates": 23,
+  "solver_calls": 34,
+  "solver_failures": 0,
+  "reused_commands": 56,
+  "mean_compute_ms": 126.1857934565396,
+  "retreats": 1,
+  "rerankings": 0,
+  "reverse_m": 0.0,
+  "footprint_clearance_lower_bound_m": 0.13295397781436236,
+  "required_clearance_m": 0.05,
+  "kl_threshold": 375.0,
+  "kl_above_threshold": 22,
+  "observed_kl_max": 471.3045704107925,
+  "scale_ratio": 30.0,
+  "goal_tolerance_m": 0.03333333333333333,
+  "arena_seed": 7,
+  "sensor_seed": 7,
+  "map_id": 1,
+  "name": "High saddle",
+  "start_xy_m": [
+    0.2881043464214484,
+    1.069808422075045
+  ],
+  "goal_xy_m": [
+    1.6939346856999957,
+    0.9354252168782047
+  ],
+  "separation_m": 1.412238573568578,
+  "min_gap_m": 0.57,
+  "witness_footprint_clearance_m": 0.1888564400084415,
+  "smooth_slope_bound_deg": 10.06367710575026
+}

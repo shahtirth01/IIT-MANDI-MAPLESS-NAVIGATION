@@ -41,3 +41,9 @@ For future changes, revise the corresponding row and record the new evidence. In
 | Sections III–V, navigation and evaluation | Recovery is enabled by default for the miniature guarded scheduler. The arena bounds and ditch rectangles are used after each run for an independent lower bound on driven footprint clearance. The navigation decision uses only its scan, pose, goal and route history. | The README records outcomes including stops. The known clearance bound covers the simulated centreline chords and circumscribed body; roughness, tire contact, grade dynamics and localization error require other experiments. |
 
 With map and sensor seeds both 7, nine of ten navigation runs reached the goal. Map 1 stopped during retreat. All ten retained at least 0.070 m footprint clearance to the modeled hazards to three decimal places. The same geometry checks passed for 101 endpoint seeds per map. The independent endpoint-seed 7002 calibration probe also triggered on zero stationary and seven of ten 0.20 m scans.
+
+## Paired evaluation and synthetic sensor faults (Sec. V, Table I)
+
+The benchmark compares the three local implementations under matched endpoint and sensor seeds. It records non-goal outcomes and controller-only latency. Independent Bernoulli return dropout and configurable Gaussian range jitter are synthetic stress tests. Default jitter and the zero-dropout random stream are preserved. A paired local comparison cannot reproduce the paper's CARLA results. Layouts used to select 375 remain development data.
+
+The --always-update ablation forces the Eq. 6 event on each eligible scan while preserving the adaptive controller’s inducing history and forgetting settings. The continuous baseline changes those settings as well.

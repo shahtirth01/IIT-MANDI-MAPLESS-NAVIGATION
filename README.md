@@ -75,19 +75,31 @@ One adaptive recovery run on every map with map seed 7 and sensor seed 7. Cleara
 | 9 · Low saddle | goal | 1.409 | 0.030 | 0.121 | 29 |
 | 10 · Rolling chicane | goal | 1.407 | 0.022 | 0.110 | 3 |
 
-## Revised implementation plan and audit of the Claude discussion
+## Reproduce and compare controllers
 
-| Point raised | Check against the paper or calculation | Implementation decision |
-|---|---|---|
-| Eq. 23 has two dynamics errors | With the paper's definition of the heading increment, its y row omits speed and its yaw row multiplies the increment by the sample time again. Both fail the units check. | Use midpoint bicycle kinematics. The self-test includes zero speed, a northbound straight line, and multi-step steering. |
-| Eq. 14 indexes beyond the sequence | Eq. 13 ends at index Nc−1. The article also describes a terminal controller and assumes a bound on inter-update time in the proof. | Store five validated controls in the demonstration. On exhaustion replan even if KL is small, without refitting the GP. Recheck each reused command against the newest scan. |
-| Table I disagrees with the stated trigger | Table I lists 657 GP updates, 2,218 NMPC solutions and 94.25 seconds. If that duration is simulated time and the controller uses 0.10 s, there are about 943 ticks. Counting one solve per informative update cannot explain the entries. Solver iterations, retries, clocks and aggregation are unspecified. | Count every actual call, including failed calls. Count an update only after a model fit. Count a reuse only when the command is issued. |
-| Heading cost is signed | The direction term preceding Eq. 9 is signed. Eq. 11 already squares the yaw tracking error. The bearing is undefined at zero displacement and flips when crossing the goal. The chat's explanation of the solver failure remains a hypothesis. | Use absolute wrapped heading in subgoal ranking and a smooth, distance-faded cosine penalty in NMPC. The paper's convergence proof does not establish convergence of this variant. |
-| GPU, timing and turning limits | The 15-step horizon spans 1.5 s. At 10 m/s its upper travel bound is 15 m. The nominal bicycle radius at 40.11° is about 4.52 m and lateral acceleration at that speed is about 22.1 m/s². The chat's 4 ms median, 29 ms maximum, step-seven failure, and 0.63 m tracking result concern its separate first-stage script. The shared snapshot hides attachments. | The delivered system has independent tests. Use per-tick timings for this implementation. It adds a 3 m/s² lateral limit and input-rate bounds. Hardware and real-time performance must be measured on the intended machine. |
-| Frame alignment and forgetting | Past angular returns depend on sensor pose. For fixed Gaussian observation noise, weighting log likelihood by λ^age gives the same variational optimizer as inflating observation variance by 1/λ^age, up to terms independent of the variational parameters. | Store bounded world-frame endpoints, reproject on a fit and use actual acquisition ticks. Score new returns in the frozen model's frame. A translated viewpoint can see different surfaces; the KL event rate therefore depends on visibility as well as terrain change. |
-| Missing parameter values | Sec. V gives bounds, weights, GP noise, memory limit and decay, but leaves control horizon, terminal ingredients, kernel parameters, width margin, exact terrain estimators and inducing replacement underdetermined. | Collect choices in Config and below. Keep the manuscript's unspecified tuning distinct from reported settings. |
+The table above is a historical single-seed observation. A separate reviewer reported 26 goals in 30 runs, including two failures on Map 4. The reviewer's logs and environment were unavailable for verification. The ten layouts were also used to select KL = 375. Additional endpoint seeds on those layouts measure repeatability within the layouts. Generalization needs fresh layouts with a threshold frozen in advance.
 
-The implementation order is (1) check the vehicle model and constraints, (2) fit and test the sparse posterior, (3) score unseen scans before learning them, (4) establish trusted support and screen swept corridors, (5) join the planner to the solver, and (6) compare all three controllers on identical synthetic inputs before running the lab simulation.
+For the reference package versions use `python -m pip install -r requirements-reference.txt` in a Python 3.12 environment. To diagnose a replay, run `python compare_traces.py reference.csv candidate.csv`. It reports the earliest differing decision or motion value and ignores timing.
+
+Run the paired benchmark from the project folder:
+
+```powershell
+.\.venv\Scripts\python.exe benchmark.py --maps 1 4 7 --seeds 7 8 9 --output runs/review
+```
+
+Each map and seed gets adaptive, continuous NMPC and PID with the same starting pose, goal, sensor seed and recovery setting. Each controller drives its own trajectory. Use a fresh output directory per experiment. Add `--no-recovery` for a paired recovery ablation, `--always-update` to isolate event scheduling while keeping adaptive GP memory, or `--dropout .3` or `--range-jitter .05` for separate sensor experiments. Range jitter uses internal full-scale metres, so .05 corresponds to 1.67 mm at miniature scale. Controller timing excludes scan generation. Compare p95 latency and missed tick budgets alongside goal rate and clearance. A stopped robot can have excellent clearance.
+
+### Paired Map 1 replay
+
+Map 1, endpoint and sensor seeds both 7, guarded recovery, 500-tick cap, default sensor. All three modes ran locally against the same layout and endpoints. The archived CSVs and summaries are in `review-evidence/map1-reference` in the review download.
+
+| Controller | Outcome | Ticks | Minimum footprint clearance bound (m) |
+|---|---|---:|---:|
+| Adaptive | retreat_blocked | 92 | 0.133 |
+| Continuous NMPC | goal | 142 | 0.100 |
+| PID | goal | 100 | 0.094 |
+
+The blocked adaptive run spent fewer ticks because it stopped early. The user's separate adaptive replay reached the goal in 189 ticks. Establish code and environment identity before attributing the discrepancy to Python or numerical libraries.
 
 ## From a scan to one control action
 

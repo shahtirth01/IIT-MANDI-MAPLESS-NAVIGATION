@@ -22,6 +22,9 @@ from threadpoolctl import threadpool_limits
 
 @dataclass(frozen=True)
 class Config:
+    range_jitter: float = .012  # synthetic sensor, internal full-scale metres
+    dropout: float = 0.0
+    always_update: bool = False
     # Reported in Section V
     dt: float = .10
     wheelbase: float = 3.807
@@ -319,8 +322,11 @@ class SyntheticLidar:
                 break
         valid = np.isfinite(hits)
         # Smaller synthetic range jitter than the assumed GP noise floor.
-        dist = hits[valid] + self.rng.normal(0., .012, np.sum(valid))
+        dist = hits[valid] + self.rng.normal(0., self.c.range_jitter, np.sum(valid))
         local_dirs = dirs[valid].copy()
+        if self.c.dropout:
+            keep = self.rng.random(len(dist)) >= self.c.dropout
+            local_dirs, dist = local_dirs[keep], dist[keep]
         local_dirs[:, :2] = local_dirs[:, :2] @ rotation(yaw)
         return local_dirs * dist[:, None], sensor
 
@@ -811,7 +817,7 @@ class Navigator:
         if not first:
             score, predicted, trusted = gp.observe(world)
             record["kl"] = score
-        update = first or self.mode != "adaptive" or record["kl"] > c.kl_threshold
+        update = first or c.always_update or self.mode != "adaptive" or record["kl"] > c.kl_threshold
         if update:
             gp.fit(world, sensor, self.tick)
             _, predicted, trusted = gp.observe(world)
@@ -1192,6 +1198,9 @@ def main():
                         help="Maximum local recovery preview distance in metres")
     parser.add_argument("--goal", type=float, nargs=2, default=None, metavar=("X","Y"))
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--always-update", action="store_true", help="Refit the adaptive GP on every eligible scan, retaining adaptive memory")
+    parser.add_argument("--range-jitter", type=float, default=.012, help="Synthetic range noise standard deviation in internal full-scale metres")
+    parser.add_argument("--dropout", type=float, default=0., help="Probability of dropping each synthetic return")
     parser.add_argument("--ticks", type=int, help="Tick limit (500 for miniature maps and dead-end, 200 otherwise)")
     parser.add_argument("--kl", type=float, default=None, help="Mean forward KL threshold (arenas 375, full-size demo 5)")
     parser.add_argument("--tolerance", type=float, default=None)
@@ -1202,6 +1211,10 @@ def main():
     parser.add_argument("--ego-role", default="hero")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
+    if not (np.isfinite(args.range_jitter) and args.range_jitter >= 0 and 0 <= args.dropout <= 1):
+        parser.error("range jitter must be finite and nonnegative; dropout must be in [0, 1]")
+    if (args.carla_host or args.terrain_only) and (args.range_jitter != .012 or args.dropout):
+        parser.error("sensor fault options apply to synthetic driving runs")
     if args.plot and args.output is None:
         parser.error("--plot requires --output")
     if args.seed < 0 or (args.map_seed is not None and args.map_seed < 0):
@@ -1252,7 +1265,7 @@ def main():
     if args.carla_host and args.mode == "compare":
         parser.error("reset the CARLA world to the same start before each individual mode")
     c = replace(Config(), kl_threshold=args.kl, tolerance=tolerance, schedule=args.schedule,
-                recovery=recovery, route_lookahead=lookahead)
+                recovery=recovery, always_update=args.always_update, route_lookahead=lookahead, range_jitter=args.range_jitter, dropout=args.dropout)
     if arena:
         if tolerance/scale >= norm(goal-start):
             parser.error("the capture tolerance already covers this arena's start")
@@ -1268,7 +1281,9 @@ def main():
                                       args.ticks, np.array(args.goal), c)
         else:
             summary, rows = simulate(arena or args.scene, mode, args.seed, args.ticks, np.array(args.goal)*scale, c, start_state)
-            summary.update(map_info)
+            summary.update(map_info, range_jitter_internal_m=c.range_jitter, dropout=c.dropout,
+                           recovery=c.recovery, always_update=c.always_update, p95_compute_ms=float(np.percentile([r["compute_ms"] for r in rows], 95)),
+                           over_budget_ticks=sum(r["compute_ms"] > 1000*c.dt for r in rows))
         print(json.dumps(summary, indent=2), flush=True)
         if args.output:
             stem = f"{'carla' if args.carla_host else args.scene}_{mode}"
