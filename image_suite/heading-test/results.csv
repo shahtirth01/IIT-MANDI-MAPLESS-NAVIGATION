@@ -1,0 +1,61 @@
+panel,name,seed,sectors,baseline,status,ticks,path_m,goal_error_m
+11,Meandering river,7,1,no_feasible_subgoal,no_feasible_subgoal,3,0.003999999996613943,1.8328422280578063
+11,Meandering river,7,4,no_feasible_subgoal,infeasible_nmpc,8,0.03407893849663391,1.802839774433471
+11,Meandering river,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.8368422143283354
+11,Meandering river,8,4,no_feasible_subgoal,retreat_blocked,17,0.06707994344794825,1.8102381012054825
+11,Meandering river,9,1,no_feasible_subgoal,no_feasible_subgoal,3,0.003999999872231953,1.832842228182187
+11,Meandering river,9,4,no_feasible_subgoal,infeasible_nmpc,8,0.03394337258276278,1.8029742005985667
+12,Escarpment plateau,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+12,Escarpment plateau,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+12,Escarpment plateau,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+12,Escarpment plateau,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+12,Escarpment plateau,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+12,Escarpment plateau,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.2344928851794916
+13,Winding valley,7,1,tick_limit,tick_limit,500,2.8734299211003393,1.545206597970694
+13,Winding valley,7,4,tick_limit,infeasible_nmpc,108,0.628961304366178,1.4470424649203448
+13,Winding valley,8,1,retreat_blocked,retreat_blocked,155,1.199443913509898,1.0195948970201871
+13,Winding valley,8,4,retreat_blocked,no_feasible_subgoal,89,0.4804202283093464,1.5516094323128014
+13,Winding valley,9,1,tick_limit,tick_limit,500,3.0360923527109622,1.3576027010656577
+13,Winding valley,9,4,tick_limit,infeasible_nmpc,86,0.5469684875773541,1.444606272394523
+14,Narrow canyon,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+14,Narrow canyon,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+14,Narrow canyon,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+14,Narrow canyon,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+14,Narrow canyon,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+14,Narrow canyon,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.506915881493857
+15,Braided delta,7,1,retreat_blocked,retreat_blocked,42,0.24561340979797347,1.7598009832381998
+15,Braided delta,7,4,retreat_blocked,retreat_blocked,35,0.2635820971431385,1.7477004733974475
+15,Braided delta,8,1,retreat_blocked,no_feasible_subgoal,6,0.019999999999985054,1.9281082520603312
+15,Braided delta,8,4,retreat_blocked,retreat_blocked,15,0.09198544269208243,1.8592629684935753
+15,Braided delta,9,1,retreat_blocked,retreat_blocked,73,0.4620990134895783,1.7068736223477277
+15,Braided delta,9,4,retreat_blocked,retreat_blocked,31,0.26440910231318904,1.6901358347469133
+16,Caldera sinkhole,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+16,Caldera sinkhole,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+16,Caldera sinkhole,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+16,Caldera sinkhole,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+16,Caldera sinkhole,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+16,Caldera sinkhole,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6983107672932787
+17,Eroded badlands,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+17,Eroded badlands,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+17,Eroded badlands,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+17,Eroded badlands,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+17,Eroded badlands,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+17,Eroded badlands,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.6104838319235477
+18,Boulder scree,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+18,Boulder scree,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+18,Boulder scree,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+18,Boulder scree,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+18,Boulder scree,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+18,Boulder scree,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.013702457620066
+19,Terraced ledges,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+19,Terraced ledges,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+19,Terraced ledges,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+19,Terraced ledges,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+19,Terraced ledges,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+19,Terraced ledges,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,2.027928762556978
+20,Ridge & gorge,7,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672
+20,Ridge & gorge,7,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672
+20,Ridge & gorge,8,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672
+20,Ridge & gorge,8,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672
+20,Ridge & gorge,9,1,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672
+20,Ridge & gorge,9,4,no_feasible_subgoal,no_feasible_subgoal,1,0.0,1.4273021233279672

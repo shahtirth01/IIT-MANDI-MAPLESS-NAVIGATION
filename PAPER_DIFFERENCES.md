@@ -67,3 +67,7 @@ First-return ray intersections add boxes representing rocks, low vegetation, an 
 ## Supplied atlas challenge
 
 Separate image-derived height fields supply the simulated sensor for the additional challenge in image_suite. Source markers fix the endpoints. The local planner, KL threshold, body dimensions and safety settings match the frozen reference. Surface heights are quantized and inpainted from the supplied illustration. The independent clearance measure in this suite is a slope-mask proxy rather than an analytic distance to a known ditch. The results include a reconstruction sensitivity check and do not reproduce the paper's terrain.
+
+## Heading-dependent pitch and roll
+
+The optional --heading-aware variant applies pitch and roll limits in body coordinates to observed slope estimates. It retains the original footprint inflation, roughness, step, support and clearance criteria. A cached distance field per 5-degree heading bin bounds projected gradients over the bin. Predicted motion uses its yaw; straight candidate corridors use the corridor heading. Tilted synthetic scans in this variant use an attitude rotation whose local tangent matches the terrain gradient. This models attitude for sensing and traversability; the motion integrator remains planar. The paired atlas study isolates the heading mask from the change to four-sector, ideal-IMU scanning. See image_suite/heading-test.

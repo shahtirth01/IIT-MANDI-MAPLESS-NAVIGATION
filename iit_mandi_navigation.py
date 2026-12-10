@@ -28,6 +28,7 @@ class Config:
     legacy_retreat: bool = False
     gp_correction: bool = True
     odom_step_std: float = 0.
+    heading_aware: bool = False
     scan_sectors: int = 1
     elevation_history: int = 0
     # Reported in Section V
@@ -387,7 +388,12 @@ class SyntheticLidar:
             grad = np.array([self.height(x+.1, y)-self.height(x-.1, y),
                              self.height(x, y+.1)-self.height(x, y-.1)])/.2
             forward, left = grad @ rotation(yaw)
-            tilt = Rotation.from_euler("yx", [-np.arctan(forward), np.arctan(left)]).as_matrix()
+            pitch = -np.arctan(forward)
+            if self.c.heading_aware:
+                roll = np.arctan(left*np.cos(pitch))
+                tilt = Rotation.from_euler("YX", [pitch, roll]).as_matrix()
+            else:
+                tilt = Rotation.from_euler("yx", [pitch, np.arctan(left)]).as_matrix()
             beams = np.flatnonzero(((self.az+np.pi)*n/(2*np.pi)).astype(int) == sector)
             body, sensor = self.scan(pose, beams, tilt)
             sensor[:2] += (1-t)*previous_error + t*current_error
@@ -529,7 +535,6 @@ class LocalTerrain:
             # All orientations admitted by this mask satisfy pitch and roll limits.
             valid = ((d.max(axis=1) <= c.support_radius) & (dp[:, 0] <= c.support_radius)
                      & (dp.max(axis=1) <= c.support_radius) & (np.linalg.eigvalsh(gram)[:, 0] > .001)
-                     & (np.arctan(norm(self.slope)) <= min(c.pitch_max, c.roll_max))
                      & (self.jump <= c.step_max) & (self.rough <= c.rough_max))
         if history:
             # Re-bin recent measured elevations on the current local grid.
@@ -553,15 +558,39 @@ class LocalTerrain:
         # f is a lower bound on clearance from the footprint to rejected raster cells:
         # circumscribed footprint plus cell and interpolation allowances.
         self.radius = .5*math.hypot(c.width, c.length)
-        self.clearance = (distance_transform_edt(mask)*c.grid_step
+        self.support_mask = mask
+        self.heading_fields = {}
+        all_headings = mask & (np.arctan(norm(self.slope)) <= min(c.pitch_max, c.roll_max))
+        self.clearance = (distance_transform_edt(all_headings)*c.grid_step
                           - self.radius - math.sqrt(2)*c.grid_step)
 
     def field(self, f, xy, outside=0.):
         coords = (np.atleast_2d(xy)-self.origin).T / self.c.grid_step
         return map_coordinates(f, coords, order=1, mode="constant", cval=outside)
 
-    def margins(self, xy):
-        return self.field(self.clearance, xy, -10.) - self.c.clearance
+    def margins(self, xy, heading=None):
+        if heading is None or not self.c.heading_aware:
+            return self.field(self.clearance, xy, -10.) - self.c.clearance
+        points = np.atleast_2d(xy)
+        # Opposite headings share absolute pitch/roll limits. Bound every
+        # heading within the bin before computing the footprint clearance field.
+        width = np.pi/36
+        bins = np.broadcast_to(np.rint(np.asarray(heading)/width).astype(int)%36, (len(points),))
+        result = np.empty(len(points))
+        for idx in np.unique(bins):
+            if idx not in self.heading_fields:
+                angle = idx*width
+                dx, dy = self.slope[:,:,0], self.slope[:,:,1]
+                f = abs(dx*np.cos(angle)+dy*np.sin(angle))
+                l = abs(dy*np.cos(angle)-dx*np.sin(angle))
+                error = 2*np.sin(width/4)*np.hypot(dx,dy)
+                pitch_ok = f+error <= np.tan(self.c.pitch_max)
+                roll_ok = l+error <= np.tan(self.c.roll_max)*np.hypot(1,np.maximum(0,f-error))
+                grid = distance_transform_edt(self.support_mask & pitch_ok & roll_ok)*self.c.grid_step
+                self.heading_fields[idx] = grid-self.radius-math.sqrt(2)*self.c.grid_step
+            select = bins==idx
+            result[select] = self.field(self.heading_fields[idx],points[select],-10.)
+        return result-self.c.clearance
 
     def terms(self, xy, heading):
         c = self.c
@@ -569,7 +598,10 @@ class LocalTerrain:
         dy = self.field(self.slope[:, :, 1], xy)
         sn, cs = np.sin(heading), np.cos(heading)
         pitch = np.abs(np.arctan(dx*cs + dy*sn))/c.pitch_max
-        roll = np.abs(np.arctan(-dx*sn + dy*cs))/c.roll_max
+        lateral = -dx*sn + dy*cs
+        if c.heading_aware:
+            lateral = lateral/np.hypot(1., dx*cs + dy*sn)
+        roll = np.abs(np.arctan(lateral))/c.roll_max
         return np.column_stack((pitch, roll, self.field(self.rough, xy)/c.rough_max,
                                 self.field(self.jump, xy)/c.step_max,
                                 c.clearance/np.clip(self.field(self.clearance, xy), .1, 4*c.clearance)))
@@ -578,7 +610,7 @@ class LocalTerrain:
         length = norm(end-start)
         points = np.linspace(start, end, max(2, int(np.ceil(length/.18))+1))
         # Sample with half-spacing reserve for clearance between checks.
-        if np.min(self.margins(points)) < .09:
+        if np.min(self.margins(points,np.arctan2(*(end-start)[::-1]))) < .09:
             return None
         heading = np.arctan2(*(end-start)[::-1])
         return self.terms(points, heading).max(axis=0)
@@ -611,7 +643,7 @@ def subgoal(state, goal, previous, terrain, c):
             return pos + radius*np.array([np.cos(state[2]+a), np.sin(state[2]+a)])
         # Determine segment width first, then perform full swept-footprint checks.
         ends = np.array([endpoint(a) for a in angles])
-        ok = terrain.margins(ends) + terrain.radius >= 0
+        ok = terrain.margins(ends,np.arctan2(ends[:,1]-pos[1],ends[:,0]-pos[0])) + terrain.radius >= 0
         edges = np.flatnonzero(np.diff(np.r_[False, ok, False]))
         scored = []
         for left, right in edges.reshape(-1, 2):
@@ -669,8 +701,8 @@ def solve_nmpc(state, target, last, terrain, c):
         starts = np.vstack((state, states[:-1]))
         mids = (starts[:, :2]+states[:, :2])/2
         half_gap = .25*c.dt*np.abs(u[:, 0]) + .01
-        clear = np.minimum.reduce([terrain.margins(starts[:, :2]), terrain.margins(mids),
-                                   terrain.margins(states[:, :2])]) - half_gap
+        clear = np.minimum.reduce([terrain.margins(starts[:, :2],starts[:,2]), terrain.margins(mids,(starts[:,2]+states[:,2])/2),
+                                   terrain.margins(states[:, :2],states[:,2])]) - half_gap
         delta = target - starts[:, :2]
         d2 = np.sum(delta**2, axis=1)
         along = delta[:, 0]*np.cos(starts[:, 2])+delta[:, 1]*np.sin(starts[:, 2])
@@ -761,7 +793,7 @@ class RouteRecovery:
                 xy += (ds-turn)[:, None]*np.column_stack((np.cos(angle), np.sin(angle)))
                 return state[:2] + xy @ rotation(state[2]).T
             path = positions(distances)
-            margins = terrain.margins(path)
+            margins = terrain.margins(path,state[2]+k*np.minimum(distances,stride))
             blocked = np.flatnonzero(margins < .10)
             count = int(blocked[0]) if len(blocked) else len(path)
             if count == 0 or distances[count-1] < stride:
@@ -838,7 +870,7 @@ class RouteRecovery:
         waypoint = self.trail[self.cursor]
         delta = (waypoint-state[:2]) @ rotation(state[2])
         if diagnostics is not None:
-            diagnostics["retreat_pose_margin_m"] = float(terrain.margins(state[:2])[0])
+            diagnostics["retreat_pose_margin_m"] = float(terrain.margins(state[:2],state[2])[0])
         if delta[0] >= 0:
             if diagnostics is not None:
                 diagnostics["retreat_guard"] = "waypoint_not_behind"
@@ -857,7 +889,7 @@ class RouteRecovery:
         nxt = step(state, control, c)
         samples = np.linspace(state[:2], nxt[:2], 5)
         reserve = norm(nxt[:2]-state[:2])/8
-        surplus = float(np.min(terrain.margins(samples)) - reserve)
+        surplus = float(np.min(terrain.margins(samples,np.linspace(state[2],nxt[2],len(samples)))) - reserve)
         if diagnostics is not None:
             diagnostics["retreat_swept_surplus_m"] = surplus
         if surplus < 0:
@@ -1030,7 +1062,7 @@ class Navigator:
         nxt = step(state, control, c)
         # Recheck the entire next move against this tick's scan, including on reuse.
         samples = np.linspace(state[:2], nxt[:2], 5)
-        margin = np.min(terrain.margins(samples))
+        margin = np.min(terrain.margins(samples,np.linspace(state[2],nxt[2],len(samples))))
         record["clearance_m"] = float(margin+c.clearance)
         lat = abs(control[0]**2*np.tan(control[1])/c.wheelbase)
         if margin < norm(nxt[:2]-state[:2])/8 or lat > c.lateral_accel+1e-5:
@@ -1321,6 +1353,7 @@ def main():
     parser.add_argument("--legacy-retreat", action="store_true", help="Replay the original waypoint-path gate")
     parser.add_argument("--no-gp-correction", action="store_true", help="Disable GP displacement only; retain fit, trust and trigger")
     parser.add_argument("--odom-step-std", type=float, default=0., help="Synthetic odometry random walk per tick, internal metres per horizontal axis")
+    parser.add_argument("--heading-aware", action="store_true", help="Enforce heading-specific terrain pitch and roll constraints")
     parser.add_argument("--scan-sectors", type=int, default=1, choices=(1, 2, 4, 8), help="2 or more enables rolling acquisition, terrain attitude and IMU leveling")
     parser.add_argument("--always-update", action="store_true", help="Refit the adaptive GP on every eligible scan, retaining adaptive memory")
     parser.add_argument("--range-jitter", type=float, default=.012, help="Synthetic range noise standard deviation in internal full-scale metres")
@@ -1394,7 +1427,7 @@ def main():
         parser.error("reset the CARLA world to the same start before each individual mode")
     c = replace(Config(), kl_threshold=args.kl, tolerance=tolerance, schedule=args.schedule,
                 recovery=recovery, legacy_retreat=args.legacy_retreat, gp_correction=not args.no_gp_correction,
-                odom_step_std=args.odom_step_std, scan_sectors=args.scan_sectors, elevation_history=args.elevation_history, always_update=args.always_update, route_lookahead=lookahead, range_jitter=args.range_jitter, dropout=args.dropout)
+                heading_aware=args.heading_aware, odom_step_std=args.odom_step_std, scan_sectors=args.scan_sectors, elevation_history=args.elevation_history, always_update=args.always_update, route_lookahead=lookahead, range_jitter=args.range_jitter, dropout=args.dropout)
     if arena:
         if tolerance/scale >= norm(goal-start):
             parser.error("the capture tolerance already covers this arena's start")

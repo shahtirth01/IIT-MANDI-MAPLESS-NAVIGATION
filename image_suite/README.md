@@ -32,3 +32,5 @@ From the repository root run `python image_suite/reconstruct.py` once. Then run 
 ## Repeatability note
 
 An earlier execution reported no_feasible_subgoal on Braided delta, seed 8. The archived execution reported retreat_blocked. Both missed the goal. The earlier tick trace was unavailable after the execution environment restarted, so the cause of the difference is unresolved. Counts above describe one complete archived sweep.
+
+[Paired heading-aware pitch and roll experiment](heading-test/README.md)
