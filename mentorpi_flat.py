@@ -58,65 +58,56 @@ def forward_guard(state, obstacles, terrain, distance_m=.20):
     return surplus,nearest
 
 def flat_proposal(state,goal,obstacles,bounds,c):
-    """Restricted constant-speed receding-horizon steering optimization.
-    The 0.6 m/s and 0.3 rad/s limits are experimental, not yet
-    physically calibrated. Shadow validation only until braking is verified. The alternative to a feasible moving plan is always zero.
-    No actuator publication; no GP/KL claim for this mode.
+    """Shadow-only variable-speed local detour search with swept clearance.
+    Endpoint clearance is not proof of observed free space. No live authorization.
     """
-    speed=.6*ARENA_SCALE
-    max_yaw=.30
-    c=replace(c,v_min=0.,v_max=speed)
     terrain=FlatClearance(obstacles,bounds,c)
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
     report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0,
-                flat_speed_model="constant_speed_steering_nmpc_v4")
+                flat_speed_model="variable_speed_detour_shadow_v5", planned_yaw_rad_s=0.)
     zero=np.zeros(2)
-    guard_distance=max(.20, speed/ARENA_SCALE*(.25+.30)+.20)
-    guard,nearest=forward_guard(state,obstacles,terrain,guard_distance)
+    guard,nearest=forward_guard(state,obstacles,terrain)
     report.update(forward_guard_margin_m=guard,nearest_forward_obstacle_m=nearest,
                   nearest_obstacle_m=float(terrain.tree.query(state[:2])[0]/ARENA_SCALE) if terrain.tree is not None else None)
     if margin<.015:
         return zero,"flat_pose_blocked",report
-    distance=float(norm(goal-state[:2]))
-    if distance<=c.tolerance:
+    distance=float(norm(goal-state[:2])/ARENA_SCALE)
+    if distance<=c.tolerance/ARENA_SCALE:
         return zero,"flat_goal",report
-    if guard<.015:
-        return zero,"flat_forward_blocked",report
-    bearing=float(wrap(np.arctan2(*(goal-state[:2])[::-1])-state[2]))
-    if abs(bearing)>np.deg2rad(15):
-        return zero,"flat_heading_outside_demo",report
-    # Short fixed-speed horizon, with a conservative 0.20 m forward guard.
-    # Optimize angular velocity, then convert to the existing virtual steering
-    # representation; the actual actuator receives forward speed and yaw rate.
-    times=np.linspace(0.,.6,13)
-    target=state[:2]+min(distance,speed*times[-1])*(goal-state[:2])/distance
-    def trajectory(w, ts=times):
+    heading=float(np.arctan2(*(goal-state[:2])[::-1]))
+    # Select a locally clear bearing. Rotation is evaluated using the circular
+    # footprint; translation is only proposed after facing the selected bearing.
+    options=[]
+    for offset in np.deg2rad([0,20,-20,40,-40,60,-60,90,-90,120,-120,180]):
+        a=heading+offset
+        direction=np.array([np.cos(a),np.sin(a)])
+        length=min(.40,max(.20,distance))
+        pts=state[:2]+np.linspace(0,length*ARENA_SCALE,81)[:,None]*direction
+        m=float(terrain.margins(pts).min()/ARENA_SCALE)-length/160
+        if m>=.015:
+            turn=float(wrap(a-state[2]))
+            options.append((abs(offset)+.2*abs(turn),a,m))
+    report["flat_candidates"]=len(options)
+    if not options:
+        return zero,"flat_no_local_detour",report
+    _,a,_=min(options,key=lambda x:x[0])
+    error=float(wrap(a-state[2]))
+    if abs(error)>np.deg2rad(10):
+        report.update(planned_yaw_rad_s=float(np.clip(error,-.30,.30)),
+                      forward_guard_margin_m=margin,local_bearing_rad=float(a))
+        return zero,"flat_proposal",report
+    # Search variable forward speeds; preserve sensor/actuation delay allowance.
+    for v in [.6,.3,.2,.1,.05]:
+        if v*.6>distance+.01:
+            continue
+        w=float(np.clip(error/.6,-.30,.30))
+        length=max(.20,v*.55+.20)
+        ts=np.linspace(0,length/v,max(81,int(np.ceil(length/.005))+1))
         mid=state[2]+w*ts/2
-        ds=speed*ts*np.sinc(w*ts/(2*np.pi))
-        return state[:2]+ds[:,None]*np.column_stack((np.cos(mid),np.sin(mid)))
-    def constraints(x):
-        w=float(x[0])
-        # Validate both the prediction horizon and the full 20 cm swept arc.
-        arc_times=np.linspace(0.,guard_distance*ARENA_SCALE/speed, max(81,int(np.ceil(guard_distance/.005))+1))
-        return np.r_[terrain.margins(trajectory(w))-speed*.025,
-                     terrain.margins(trajectory(w,arc_times))-(.015+.0025)*ARENA_SCALE]
-    def cost(x):
-        w=float(x[0])
-        p=trajectory(w)
-        return float(np.sum((p[-1]-target)**2)+.1*w*w)
-    terrain.deadline=time.monotonic()+.20
-    report["flat_candidates"]=1
-    report["flat_solver_calls"]=1
-    try:
-        result=minimize(cost,[0.],method="SLSQP",bounds=[(-max_yaw,max_yaw)],
-                        constraints=[dict(type="ineq",fun=constraints)],
-                        options=dict(maxiter=25,ftol=1e-8))
-        if not result.success or not np.isfinite(result.x).all() or constraints(result.x).min()<0:
-            return zero,"flat_no_feasible_solution",report
-        w=float(result.x[0])
-        if abs(w)>max_yaw+1e-10 or norm(goal-trajectory(w)[-1])>=distance:
-            return zero,"flat_no_feasible_solution",report
-        steer=float(np.arctan(w*c.wheelbase/speed))
-        return np.array([speed,steer]),"flat_proposal",report
-    except TimeoutError:
-        return zero,"flat_solver_timeout",report
+        ds=v*ARENA_SCALE*ts*np.sinc(w*ts/(2*np.pi))
+        pts=state[:2]+ds[:,None]*np.column_stack((np.cos(mid),np.sin(mid)))
+        m=float(terrain.margins(pts).min()/ARENA_SCALE)-.0025
+        if m>=.015:
+            report.update(planned_yaw_rad_s=w,forward_guard_margin_m=m,local_bearing_rad=float(a))
+            return np.array([v*ARENA_SCALE,0.]),"flat_proposal",report
+    return zero,"flat_forward_blocked",report
