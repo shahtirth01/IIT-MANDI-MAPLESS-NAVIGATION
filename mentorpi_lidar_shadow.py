@@ -74,6 +74,7 @@ def main():
             self.pub=self.create_publisher(String,"~/decision",10)
             self.sub=self.create_subscription(LaserScan,"/scan_raw",self.scan,qos_profile_sensor_data)
             self.last=0
+            self.previous=None
             self.timer=self.create_timer(.1,self.watch)
         def report(self,event,**kw):
             self.pub.publish(String(data=json.dumps(dict(event=event,enabled=False,**kw),allow_nan=False)))
@@ -102,9 +103,27 @@ def main():
                 distance=float(np.linalg.norm(delta))
                 bearing=float(np.arctan2(np.sin(np.arctan2(delta[1],delta[0])-yaw),np.cos(np.arctan2(delta[1],delta[0])-yaw)))
                 angles=msg.angle_min+np.arange(len(msg.ranges))*msg.angle_increment
-                v,w,event=propose(msg.ranges,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
-                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist())
+                current=np.asarray(msg.ranges,dtype=float)
+                valid=np.isfinite(current)&(current>=msg.range_min)&(current<=msg.range_max)&(current>0)
+                merged=current.copy()
+                # Only bridge a single missing frame when the pose and beam geometry
+                # remain nearly identical. Current valid readings always take priority.
+                reused=0
+                if self.previous is not None:
+                    ps,px,pyaw,pa,pr=self.previous
+                    dyaw=math.atan2(math.sin(yaw-pyaw),math.cos(yaw-pyaw))
+                    if (0<stamp.nanoseconds-ps<=150_000_000 and
+                        np.linalg.norm(xy-px)<=.002 and abs(dyaw)<=.002 and
+                        pa.shape==angles.shape and np.allclose(pa,angles,atol=1e-6,rtol=0)):
+                        prior_valid=np.isfinite(pr)&(pr>=msg.range_min)&(pr<=msg.range_max)&(pr>0)
+                        use=(~valid)&prior_valid
+                        merged[use]=np.maximum(msg.range_min,pr[use]-.02)
+                        reused=int(use.sum())
+                self.previous=(stamp.nanoseconds,xy.copy(),yaw,angles.copy(),current.copy())
+                v,w,event=propose(merged,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
+                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=reused)
             except Exception as e:
+                self.previous=None
                 self.report("unavailable",forward_mps=0.,yaw_rad_s=0.,reason=str(e))
     rclpy.init()
     n=Planner()
