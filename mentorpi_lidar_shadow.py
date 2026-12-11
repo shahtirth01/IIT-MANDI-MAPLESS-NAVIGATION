@@ -36,9 +36,18 @@ def propose(ranges, angles, rmin, rmax, rotation, translation, bearing, distance
         da=np.arcsin(min(1.,required/d))
         diff=np.arctan2(np.sin(a-np.arctan2(q[1],q[0])),np.cos(a-np.arctan2(q[1],q[0])))
         mask=np.abs(diff)<=da
-        if mask.sum()<3 or not np.all(valid[mask]):
+        if mask.sum()<3:
             return False
-        return bool(np.all(r[mask]>d+required))
+        # Experimental shadow-only gap test: at most one isolated missing
+        # beam at a time, bracketed by fresh long returns. Never invent a range.
+        missing=mask & ~valid
+        bracket=np.roll(valid,1)&np.roll(valid,-1)
+        far=valid & (r>d+required+.05)
+        if np.any(missing & ~(bracket & np.roll(far,1)&np.roll(far,-1))):
+            return False
+        if missing.sum()>max(1,int(.03*mask.sum())):
+            return False
+        return bool(np.all(r[mask & valid]>d+required))
     # Restrict direction selection to observed candidate corridors.
     choices=[]
     for offset in np.deg2rad([0,15,-15,30,-30,45,-45,60,-60,90,-90]):
@@ -120,8 +129,8 @@ def main():
                         merged[use]=np.maximum(msg.range_min,pr[use]-.02)
                         reused=int(use.sum())
                 self.previous=(stamp.nanoseconds,xy.copy(),yaw,angles.copy(),current.copy())
-                v,w,event=propose(merged,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
-                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=reused)
+                v,w,event=propose(current,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
+                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=0,diagnostic_reusable_beams=reused,coverage_model='isolated_gap_shadow_v2')
             except Exception as e:
                 self.previous=None
                 self.report("unavailable",forward_mps=0.,yaw_rad_s=0.,reason=str(e))
