@@ -75,3 +75,7 @@ The optional --heading-aware variant applies pitch and roll limits in body coord
 ## Recovery stride and reverse diagnostics (Sections III-B/C)
 
 When the nominal recovery stride admits no curvature-limited arc, halve the target distance down to one grid spacing and evaluate each new arc and continuation on the same terrain field. The solver and swept-command guard still check the selected motion. The initial 12 cm search on reconstructed atlas panel 12, seed 7, found zero arcs. Its 3 cm search found 17. This recovered a first action on this scan. The run still ended outside the goal tolerance. Log the estimated surplus when initiating retreat, at the next reverse endpoint, and over the swept reverse command. See [paired simulation results](review-evidence/stride-replay/README.md).
+
+## Ground-plane estimates in guarded recovery (Section III-B)
+
+The recovery raster fits its pitch, roll and residual roughness to the five measured return coordinates at each cell. It retains the original raw height-spread veto, support radius, plane conditioning and support checks on both raw and GP-adjusted returns. The GP still drives KL updates. On generated arena 4 at seed 7, the original fit vetoed one cell near the vehicle at tick 26. Its gradient magnitude was 0.576, above tan(28.65°). A diagnostic fit to 20 nearby measured returns gave a gradient magnitude of 0.145 there. A paired run using measured plane coordinates finished within tolerance. See the [simulation evaluation](review-evidence/stride-replay/README.md).

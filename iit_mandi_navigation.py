@@ -524,7 +524,9 @@ class LocalTerrain:
                 trusted_pts = (.8*world[trusted] + .2*predicted[trusted]) if c.gp_correction else world[trusted]
             dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
             dp, ip = dp.reshape(count, -1), ip.reshape(count, -1)
-            pts = trusted_pts[ip]
+            # GP displacement can tilt a plane on otherwise well-observed ground.
+            # Recovery still requires both raw and corrected return support.
+            pts = raw if c.recovery else trusted_pts[ip]
             centered = pts - np.mean(pts, axis=1, keepdims=True)
             xy = centered[:, :, :2]
             gram = xy.transpose(0, 2, 1) @ xy
@@ -1319,6 +1321,15 @@ def self_test():
     nav = Navigator([15., 0.], "adaptive", c)
     u, record = nav.act(np.empty((0, 3)), sensor, state)
     assert record["event"] == "insufficient_scan" and not np.any(u)
+    # An observed flat floor permits motion; removing the near-body returns
+    # from that same scan must still veto even the shortest recovery stride.
+    flat_config = replace(c, recovery=True, kl_threshold=ARENA_KL)
+    for points, expected in ((scan, "initial"),
+                             (scan[norm(scan[:, :2]) > c.length], "no_feasible_subgoal")):
+        test_nav = Navigator([16., 0.], "adaptive", flat_config)
+        command, result = test_nav.act(points, sensor, state)
+        assert result["event"] == expected
+        assert (command[0] > 0) == (expected == "initial")
     # Exercise the recovery state machine on real accepted/rejected scan rasters.
     recovery_config = replace(c, recovery=True)
     routes = RouteRecovery(recovery_config)
