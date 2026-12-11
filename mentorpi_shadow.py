@@ -1,6 +1,7 @@
 """MentorPi ROS 2 sensor-only navigation diagnostics. No actuator publisher."""
 import json
 import time
+from collections import deque
 from dataclasses import replace
 
 import numpy as np
@@ -52,6 +53,20 @@ def prepare_inputs(depth, laser, camera_tf, laser_tf, body_tf):
     return to_sensor(depth_world, sensor), sensor, np.r_[body_t[:2]*ARENA_SCALE, yaw], laser_world_xy
 
 
+def tilt_correct(sensor_tf, pivot_tf, imu_mount_r, imu_rpy):
+    """Correct sensor TF using filtered IMU RPY in radians, retaining odom yaw.
+    Assumes imu_link orientation in a Z-up reference; validate on hardware.
+    """
+    sensor_r, sensor_t = sensor_tf
+    pivot_r, pivot_t = pivot_tf
+    world_body = Rotation.from_euler("xyz", imu_rpy).as_matrix() @ imu_mount_r.T
+    roll, pitch, _ = Rotation.from_matrix(world_body).as_euler("xyz")
+    yaw = np.arctan2(pivot_r[1, 0], pivot_r[0, 0])
+    desired = Rotation.from_euler("xyz", [roll, pitch, yaw]).as_matrix()
+    delta = desired @ pivot_r.T
+    return (delta @ sensor_r, pivot_t + delta @ (sensor_t-pivot_t)), (roll, pitch)
+
+
 def fresh_pair(stamps_ns, now_ns, max_age_s):
     limit_ns = round(max_age_s * 1_000_000_000)
     return all(t > 0 and 0 <= now_ns - t <= limit_ns for t in stamps_ns)
@@ -64,6 +79,7 @@ def main():
     from rclpy.qos import qos_profile_sensor_data
     from sensor_msgs.msg import LaserScan, PointCloud2
     from std_msgs.msg import String
+    from geometry_msgs.msg import Vector3Stamped
     from message_filters import ApproximateTimeSynchronizer, Subscriber
     from tf2_ros import Buffer, TransformListener, TransformException
 
@@ -75,6 +91,13 @@ def main():
 
             self.world = param("world_frame", "odom")
             self.body = param("body_frame", "base_footprint")
+            self.pivot = param("attitude_body_frame", "base_link")
+            self.imu_gap = param("imu_max_gap_s", .08)
+            self.imu_samples = deque(maxlen=150)
+            self.imu_sub = self.create_subscription(Vector3Stamped,
+                param("imu_topic", "/imu/rpy/filtered"), self.imu_cb, qos_profile_sensor_data)
+            if not np.isfinite(self.imu_gap) or self.imu_gap <= 0:
+                raise ValueError("Invalid IMU timestamp tolerance")
             self.goal = np.array([param("goal_x_m", 1.), param("goal_y_m", 0.)])*ARENA_SCALE
             width = param("width_m", .171)
             length = param("length_m", .212)
@@ -98,6 +121,24 @@ def main():
             self.started = time.monotonic()
             self.last_pair = self.started
             self.timer = self.create_timer(1.,self.watchdog)
+
+        def imu_cb(self, msg):
+            stamp = Time.from_msg(msg.header.stamp).nanoseconds
+            rpy = np.array([msg.vector.x, msg.vector.y, msg.vector.z])
+            if stamp > 0 and msg.header.frame_id and np.isfinite(rpy).all() and np.all(np.abs(rpy) <= np.pi + .01):
+                self.imu_samples.append((stamp, msg.header.frame_id, rpy))
+
+        def compensate(self, sensor_tf, stamp):
+            candidates = [sample for sample in self.imu_samples
+                          if abs(sample[0]-stamp.nanoseconds) <= self.imu_gap*1e9]
+            if not candidates:
+                raise ValueError("No timestamp-matched IMU orientation")
+            imu_ns, frame, rpy = min(candidates, key=lambda sample: abs(sample[0]-stamp.nanoseconds))
+            mount_r, _ = rigid(self.tf.lookup_transform(self.pivot, frame, stamp).transform)
+            corrected, attitude = tilt_correct(sensor_tf, self.lookup(self.pivot, stamp), mount_r, rpy)
+            if abs(attitude[0]) > self.config.roll_max or abs(attitude[1]) > self.config.pitch_max:
+                raise ValueError("Measured attitude exceeds nominal terrain limits")
+            return corrected, attitude, imu_ns
 
         def status(self, event, **fields):
             self.publisher.publish(String(data=json.dumps(dict(event=event,**fields),allow_nan=False)))
@@ -126,6 +167,13 @@ def main():
                 camera = self.lookup(cloud.header.frame_id,times[1])
                 laser = self.lookup(scan.header.frame_id,times[0])
                 body = self.lookup(self.body,times[1])
+                camera, attitude, imu_camera_ns = self.compensate(camera, times[1])
+                laser, _, imu_laser_ns = self.compensate(laser, times[0])
+                ns.extend([imu_camera_ns, imu_laser_ns])
+                if not fresh_pair(ns, self.get_clock().now().nanoseconds, self.max_age):
+                    self.nav = None
+                    self.status("invalid_or_stale_imu")
+                    return
                 points = depth_xyz(cloud,self.stride)
                 hits = laser_xyz(scan)
                 if len(points)<10 or not len(hits):
@@ -147,6 +195,8 @@ def main():
                 self.status(record["event"],stamp_ns=ns[1],depth_points=len(points),laser_hits=len(hits),
                             forward_mps=float(u[0]/ARENA_SCALE),lateral_mps=0.,
                             yaw_rad_s=float(u[0]*np.tan(u[1])/self.config.wheelbase),
+                            roll_rad=float(attitude[0]),pitch_rad=float(attitude[1]),
+                            odom_yaw_rad=float(state[2]),imu_gap_ms=abs(imu_camera_ns-ns[1])/1e6,
                             callback_ms=callback_ms)
             except (TransformException,ValueError,TypeError,np.linalg.LinAlgError) as exc:
                 self.nav = None
