@@ -3,6 +3,7 @@
 Floor continuity is an explicit operator assumption, not a depth measurement.
 Only use on a surveyed, enclosed level floor without holes or drop-offs.
 """
+import time
 import numpy as np
 from scipy.spatial import cKDTree
 from dataclasses import replace
@@ -15,12 +16,15 @@ class FlatClearance:
     Coordinates are in the shared planner's internal scaled units.
     """
     def __init__(self, obstacles, bounds, c):
+        self.deadline = None
         self.c = c
         self.radius = .5*np.hypot(c.width,c.length)
         self.bounds = np.asarray(bounds,dtype=float)
         self.tree = cKDTree(obstacles) if len(obstacles) else None
 
     def margins(self, xy, heading=None):
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            raise TimeoutError('Flat NMPC time budget exceeded')
         xy = np.atleast_2d(xy)
         edge = np.min(np.column_stack((xy-self.bounds[:2], self.bounds[2:]-xy)),axis=1)
         d = self.tree.query(xy)[0] if self.tree is not None else np.full(len(xy),np.inf)
@@ -44,7 +48,8 @@ def flat_proposal(state,goal,obstacles,bounds,c):
     Deliberately no reverse, no cached commands, no actuator publication.
     """
     c=replace(c,v_min=0.,v_max=.05*ARENA_SCALE,
-              stride_limit=.05*ARENA_SCALE,terminal_radius=.015*ARENA_SCALE)
+              stride_limit=.05*ARENA_SCALE,terminal_radius=.015*ARENA_SCALE,
+              control_blocks=2)
     terrain=FlatClearance(obstacles,bounds,c)
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
     report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0)
@@ -65,9 +70,13 @@ def flat_proposal(state,goal,obstacles,bounds,c):
         if terrain.path(state[:2],target) is not None and norm(goal-target)<distance:
             candidates.append((float(norm(goal-target)),target))
     report["flat_candidates"]=len(candidates)
-    for _,target in sorted(candidates,key=lambda x:x[0]):
+    terrain.deadline = time.monotonic() + .20
+    for _,target in sorted(candidates,key=lambda x:x[0])[:1]:
         report["flat_solver_calls"]+=1
-        u=solve_nmpc(state,target,zero,terrain,c)
+        try:
+            u=solve_nmpc(state,target,zero,terrain,c)
+        except TimeoutError:
+            return zero,'flat_solver_timeout',report
         if u is not None and np.isfinite(u).all():
             return u[0],"flat_proposal",report
     return zero,"flat_no_feasible_solution",report
