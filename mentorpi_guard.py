@@ -8,14 +8,14 @@ import json
 import math
 import time
 
-MAX_FORWARD = 1.0
-MAX_YAW = .50
+MAX_FORWARD = .6
+MAX_YAW = .30
 MAX_AGE = .25
 
 def safe_command(data, now_ns):
     """Return (forward, yaw) or zero; never trust missing/invalid fields."""
     try:
-        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow" or data.get("flat_speed_model") != "constant_speed_steering_nmpc_v3":
+        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow" or data.get("flat_speed_model") != "constant_speed_steering_nmpc_v4":
             return 0., 0.
         stamp = data["stamp_ns"]
         if type(stamp) is not int or not 0 <= now_ns-stamp <= int(MAX_AGE*1e9):
@@ -42,7 +42,7 @@ def main():
             super().__init__("mentorpi_guard")
             self.enabled = self.declare_parameter("enable_motion",False).value
             if self.enabled:
-                raise ValueError("V3 increased-speed limits are shadow-only pending physical braking validation")
+                raise ValueError("V4 increased-speed limits are shadow-only pending physical braking validation")
             self.output = self.declare_parameter("output_topic","/cmd_vel").value
             self.latest = None
             self.received = -math.inf
