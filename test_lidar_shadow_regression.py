@@ -1,6 +1,7 @@
 """Synthetic regression cases for the LiDAR shadow planner; not hardware certification."""
 import numpy as np
 from mentorpi_lidar_shadow import propose
+from mentorpi_lidar_guard import check
 
 def test_cases():
     a=np.linspace(0,2*np.pi,503,endpoint=False)
@@ -18,4 +19,19 @@ def test_cases():
         v,w,event=run(scan,d)
         assert event==expected if expected else v==0, (name,v,w,event)
         print(name, v,w,event)
-if __name__=='__main__': test_cases()
+def test_guard():
+    d=dict(stamp_ns=1_000_000_000, forward_mps=.05, yaw_rad_s=0.,
+           event='forward_candidate', reused_beams=0,
+           invalid_beams=35, coverage_model='isolated_gap_shadow_v3')
+    assert check(d,1_100_000_000)==(.05,0.)
+    assert check(d,1_300_000_000)==(0.,0.)
+    assert check(dict(d, reused_beams=1),1_100_000_000)==(0.,0.)
+    assert check(dict(d, coverage_model='unknown'),1_100_000_000)==(0.,0.)
+    assert check(dict(d, event='blocked'),1_100_000_000)==(0.,0.)
+    assert check(dict(d, forward_mps=.6),1_100_000_000)==(0.,0.)
+    assert check(dict(d, yaw_rad_s=float('nan')),1_100_000_000)==(0.,0.)
+    print('guard pure checks passed')
+
+if __name__=='__main__':
+    test_cases()
+    test_guard()
