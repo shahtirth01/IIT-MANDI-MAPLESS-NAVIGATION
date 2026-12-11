@@ -59,17 +59,17 @@ def forward_guard(state, obstacles, terrain, distance_m=.20):
 
 def flat_proposal(state,goal,obstacles,bounds,c):
     """Restricted constant-speed receding-horizon steering optimization.
-    The 1.0 m/s and 0.5 rad/s limits are experimental, not yet
+    The 0.6 m/s and 0.3 rad/s limits are experimental, not yet
     physically calibrated. Shadow validation only until braking is verified. The alternative to a feasible moving plan is always zero.
     No actuator publication; no GP/KL claim for this mode.
     """
-    speed=1.0*ARENA_SCALE
-    max_yaw=.50
+    speed=.6*ARENA_SCALE
+    max_yaw=.30
     c=replace(c,v_min=0.,v_max=speed)
     terrain=FlatClearance(obstacles,bounds,c)
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
     report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0,
-                flat_speed_model="constant_speed_steering_nmpc_v3")
+                flat_speed_model="constant_speed_steering_nmpc_v4")
     zero=np.zeros(2)
     guard_distance=max(.20, speed/ARENA_SCALE*(.25+.30)+.20)
     guard,nearest=forward_guard(state,obstacles,terrain,guard_distance)
