@@ -228,6 +228,20 @@ def main():
                     world = points @ camera[0].T + camera[1]
                     # Above-floor returns and below-floor anomalies are vetoes.
                     depth_obstacles = world[np.abs(world[:,2]-body[1][2])>.025,:2]*ARENA_SCALE
+                    def near_report(xy, z=None):
+                        delta = (xy-state[:2])/ARENA_SCALE
+                        cs,sn = np.cos(state[2]),np.sin(state[2])
+                        forward = delta[:,0]*cs+delta[:,1]*sn
+                        lateral = -delta[:,0]*sn+delta[:,1]*cs
+                        ids = np.flatnonzero((forward>=0)&(forward<=.5)&(np.abs(lateral)<=.20))
+                        if not len(ids):
+                            return dict(count=0,nearest=None)
+                        i = ids[np.argmin(np.linalg.norm(delta[ids],axis=1))]
+                        return dict(count=int(len(ids)),nearest=[float(forward[i]),float(lateral[i])],
+                                    height_m=float(z[i]) if z is not None else None)
+                    zrel = world[:,2]-body[1][2]
+                    near_depth = near_report(depth_obstacles,zrel[np.abs(zrel)>.025])
+                    near_lidar = near_report(obstacles)
                     combined = np.vstack((obstacles,depth_obstacles))
                     u,event,diag = flat_proposal(state,self.goal,combined,self.flat_bounds,self.config)
                     if not fresh_pair(ns,self.get_clock().now().nanoseconds,self.max_age):
@@ -239,6 +253,7 @@ def main():
                                 pose_xy_m=(state[:2]/ARENA_SCALE).tolist(),
                                 goal_xy_m=(self.goal/ARENA_SCALE).tolist(),
                                 depth_obstacles=len(depth_obstacles),laser_hits=len(hits),
+                                near_depth=near_depth,near_lidar=near_lidar,
                                 callback_ms=1000*(time.monotonic()-started),**diag)
                     return
                 height = (camera[1]-body[1])[2]
