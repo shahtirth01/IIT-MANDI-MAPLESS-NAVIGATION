@@ -117,7 +117,9 @@ def main():
             self.laser = Subscriber(self,LaserScan,param("scan_topic","/scan_raw"),qos_profile=qos_profile_sensor_data)
             self.depth = Subscriber(self,PointCloud2,param("cloud_topic","/ascamera/camera_publisher/depth0/points"),qos_profile=qos_profile_sensor_data)
             self.sync = ApproximateTimeSynchronizer([self.laser,self.depth],queue_size=6,slop=slop)
-            self.sync.registerCallback(self.pair)
+            self.pending = None
+            self.sync.registerCallback(self.enqueue)
+            self.process_timer = self.create_timer(.02, self.process_pending)
             self.started = time.monotonic()
             self.last_pair = self.started
             self.timer = self.create_timer(1.,self.watchdog)
@@ -151,8 +153,32 @@ def main():
         def lookup(self, frame, stamp):
             return rigid(self.tf.lookup_transform(self.world,frame,stamp).transform)
 
-        def pair(self, scan, cloud):
+        def enqueue(self, scan, cloud):
             self.last_pair = time.monotonic()
+            # Keep one pair until TF catches up; do not block the executor.
+            if self.pending is None:
+                self.pending = (scan, cloud, self.last_pair)
+
+        def process_pending(self):
+            if self.pending is None:
+                return
+            scan, cloud, queued = self.pending
+            st, ct = [Time.from_msg(m.header.stamp) for m in (scan, cloud)]
+            ns = [st.nanoseconds, ct.nanoseconds]
+            if not fresh_pair(ns, self.get_clock().now().nanoseconds, self.max_age) or time.monotonic()-queued > .20:
+                self.pending = None
+                self.nav = None
+                self.status("pair_wait_expired")
+                return
+            required = [(scan.header.frame_id, st), (cloud.header.frame_id, ct),
+                        (self.body, ct), (self.pivot, st), (self.pivot, ct)]
+            if not all(self.tf.can_transform(self.world, frame, stamp) for frame, stamp in required):
+                return
+            self.pending = None
+            self.pair(scan, cloud, queued)
+
+        def pair(self, scan, cloud, queued):
+            started = time.monotonic()
             try:
                 times = [Time.from_msg(m.header.stamp) for m in (scan,cloud)]
                 ns = [t.nanoseconds for t in times]
@@ -186,8 +212,25 @@ def main():
                     raise ValueError("body_frame must have its origin at ground level")
                 if self.nav is None:
                     self.nav = Navigator(self.goal,"adaptive",replace(self.config,sensor_height=height*ARENA_SCALE))
+                self.nav.capture_terrain = True
+                self.nav.last_terrain = None
                 u,record = self.nav.act(xyz,sensor,state,obstacle_xy=obstacles)
-                callback_ms = 1000 * (time.monotonic() - self.last_pair)
+                terrain = self.nav.last_terrain
+                diagnostic = dict(candidate_count=record.get("candidate_count"), kl=record.get("kl"),
+                                  gp_update=record.get("gp_update"), solver_calls=record.get("solve"),
+                                  goal_bearing_error_deg=float(np.degrees(np.arctan2(
+                                      np.sin(np.arctan2(*(self.goal-state[:2])[::-1])-state[2]),
+                                      np.cos(np.arctan2(*(self.goal-state[:2])[::-1])-state[2])))))
+                if terrain is not None:
+                    center = tuple(np.array(terrain.shape)//2)
+                    diagnostic.update(
+                        center_supported=bool(terrain.support_mask[center]),
+                        supported_cells=int(np.count_nonzero(terrain.support_mask)),
+                        pose_margin_m=float(terrain.margins(state[:2],state[2])[0]/ARENA_SCALE),
+                        direct_clear_m=float(record["direct_clear_m"]/ARENA_SCALE) if record.get("direct_clear_m") is not None else None,
+                        nearest_depth_xy_m=float(np.min(np.linalg.norm(self.nav.last_world[:,:2]-state[:2],axis=1))/ARENA_SCALE),
+                        nearest_lidar_xy_m=float(np.min(np.linalg.norm(obstacles-state[:2],axis=1))/ARENA_SCALE))
+                callback_ms = 1000 * (time.monotonic() - started)
                 if not fresh_pair(ns, self.get_clock().now().nanoseconds, self.max_age):
                     self.nav = None
                     self.status("expired_during_planning", stamp_ns=ns[1], callback_ms=callback_ms)
@@ -197,7 +240,7 @@ def main():
                             yaw_rad_s=float(u[0]*np.tan(u[1])/self.config.wheelbase),
                             roll_rad=float(attitude[0]),pitch_rad=float(attitude[1]),
                             odom_yaw_rad=float(state[2]),imu_gap_ms=abs(imu_camera_ns-ns[1])/1e6,
-                            callback_ms=callback_ms)
+                            callback_ms=callback_ms,queue_ms=1000*(started-queued),**diagnostic)
             except (TransformException,ValueError,TypeError,np.linalg.LinAlgError) as exc:
                 self.nav = None
                 self.status("unavailable",reason=str(exc))
