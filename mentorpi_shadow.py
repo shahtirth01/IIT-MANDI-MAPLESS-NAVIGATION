@@ -284,9 +284,11 @@ def main():
     try:
         with threadpool_limits(limits=1):
             rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
     finally:
         node.destroy_node()
-        rclpy.shutdown()
+        rclpy.try_shutdown()
 
 
 if __name__ == "__main__":
