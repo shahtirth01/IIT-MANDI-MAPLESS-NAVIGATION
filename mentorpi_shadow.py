@@ -203,6 +203,7 @@ def main():
                 camera = self.lookup(cloud.header.frame_id,times[1])
                 laser = self.lookup(scan.header.frame_id,times[0])
                 body = self.lookup(self.body,times[1])
+                camera_uncorrected = camera
                 camera, attitude, imu_camera_ns = self.compensate(camera, times[1])
                 laser, _, imu_laser_ns = self.compensate(laser, times[0])
                 ns.extend([imu_camera_ns, imu_laser_ns])
@@ -262,6 +263,11 @@ def main():
                                      rms_m=float(np.sqrt(np.mean(residual**2))),
                                      xy_span_m=np.ptp(patch[:,:2],axis=0).tolist(),
                                      height_quantiles_m=np.quantile(patch[:,2],[.05,.5,.95]).tolist())
+                    raw_world = points @ camera_uncorrected[0].T + camera_uncorrected[1]
+                    raw_z = raw_world[:,2]-body[1][2]
+                    raw_mask = np.abs(raw_z)>.025
+                    raw_near = near_report(raw_world[raw_mask,:2]*ARENA_SCALE,raw_z[raw_mask])
+                    # Diagnostic comparison only; never suppress corrected depth returns.
                     combined = np.vstack((obstacles,depth_obstacles))
                     u,event,diag = flat_proposal(state,self.goal,combined,self.flat_bounds,self.config)
                     if not fresh_pair(ns,self.get_clock().now().nanoseconds,self.max_age):
@@ -269,11 +275,12 @@ def main():
                         return
                     self.status(event,mode="surveyed_flat_shadow",stamp_ns=ns[1],
                                 forward_mps=float(u[0]/ARENA_SCALE),lateral_mps=0.,
-                                yaw_rad_s=float(u[0]*np.tan(u[1])/self.config.wheelbase),
+                                yaw_rad_s=float(diag.get('planned_yaw_rad_s',u[0]*np.tan(u[1])/self.config.wheelbase)),
                                 pose_xy_m=(state[:2]/ARENA_SCALE).tolist(),
                                 goal_xy_m=(self.goal/ARENA_SCALE).tolist(),
                                 depth_obstacles=len(depth_obstacles),laser_hits=len(hits),
                                 near_depth=near_depth,near_lidar=near_lidar,near_plane=plane,
+                                near_depth_without_imu=raw_near,attitude_rad=list(attitude),
                                 callback_ms=1000*(time.monotonic()-started),**diag)
                     return
                 height = (camera[1]-body[1])[2]
