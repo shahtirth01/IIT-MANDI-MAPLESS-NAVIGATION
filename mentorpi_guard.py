@@ -15,16 +15,16 @@ MAX_AGE = .25
 def safe_command(data, now_ns):
     """Return (forward, yaw) or zero; never trust missing/invalid fields."""
     try:
-        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow" or data.get("flat_speed_model") != "constant_speed_steering_nmpc_v4":
+        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow" or data.get("flat_speed_model") != "variable_speed_detour_shadow_v5":
             return 0., 0.
-        stamp = data["stamp_ns"]
+        stamp = data["oldest_sensor_stamp_ns"]
         if type(stamp) is not int or not 0 <= now_ns-stamp <= int(MAX_AGE*1e9):
             return 0., 0.
         v,w,lat,margin,pose = (float(data[k]) for k in
             ("forward_mps","yaw_rad_s","lateral_mps","forward_guard_margin_m","flat_pose_margin_m"))
         if not all(map(math.isfinite,(v,w,lat,margin,pose))):
             return 0., 0.
-        if not (abs(v-MAX_FORWARD) <= 1e-9 and abs(w)<=MAX_YAW and abs(lat)<1e-9 and margin>=.015 and pose>=.015):
+        if not (0 <= v <= MAX_FORWARD + 1e-9 and abs(w)<=MAX_YAW and abs(lat)<1e-9 and margin>=.015 and pose>=.015):
             return 0., 0.
         return v,w
     except (KeyError,ValueError,TypeError,OverflowError):
@@ -42,7 +42,7 @@ def main():
             super().__init__("mentorpi_guard")
             self.enabled = self.declare_parameter("enable_motion",False).value
             if self.enabled:
-                raise ValueError("V4 increased-speed limits are shadow-only pending physical braking validation")
+                raise ValueError("V5 experimental limits are shadow-only pending physical braking validation")
             self.output = self.declare_parameter("output_topic","/cmd_vel").value
             self.latest = None
             self.received = -math.inf
@@ -65,14 +65,18 @@ def main():
                 stamp=d.get("stamp_ns",0)
                 if type(stamp) is not int or stamp<=self.last_stamp:
                     self.latest=None
+                    self.clear_since=None
                     self.receive_reason = 'missing_or_nonmonotonic_stamp:' + str(d.get('event'))
                     return
                 self.last_stamp=stamp
                 self.latest=d
+                if not any(safe_command(d,self.get_clock().now().nanoseconds)):
+                    self.clear_since=None
                 self.received=time.monotonic()
                 self.receive_reason = 'received'
             except (ValueError,TypeError):
                 self.latest=None
+                self.clear_since=None
                 self.receive_reason = 'invalid_json'
         def command(self,v,w):
             if self.pub is not None:
@@ -95,7 +99,7 @@ def main():
                     reason = "receipt_timeout"
                 else:
                     v,w=safe_command(self.latest,now_ns)
-                    if v > 0:
+                    if v > 0 or abs(w)>1e-9:
                         reason = "accepted"
                     elif event != "flat_proposal":
                         reason = "planner_stop"
@@ -103,7 +107,7 @@ def main():
                         reason = "sensor_stamp_age"
                     else:
                         reason = "proposal_fields_rejected"
-            if v <= 0:
+            if v <= 0 and abs(w)<=1e-9:
                 self.clear_since = None
             elif self.clear_since is None:
                 self.clear_since = time.monotonic()
