@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 from threadpoolctl import threadpool_limits
 
 from iit_mandi_navigation import ARENA_KL, ARENA_SCALE, Config, Navigator, to_sensor
+from mentorpi_flat import flat_proposal
 
 
 def depth_xyz(msg, stride):
@@ -99,6 +100,15 @@ def main():
             if not np.isfinite(self.imu_gap) or self.imu_gap <= 0:
                 raise ValueError("Invalid IMU timestamp tolerance")
             self.goal = np.array([param("goal_x_m", 1.), param("goal_y_m", 0.)])*ARENA_SCALE
+            self.flat = param("flat_floor", False)
+            self.relative_goal = param("relative_goal_m", 0.)
+            self.flat_bounds = np.asarray(param("surveyed_bounds_m", [0.,0.,0.,0.]))*ARENA_SCALE
+            self.goal_initialized = False
+            if self.flat and (self.flat_bounds.shape != (4,) or not np.isfinite(self.flat_bounds).all()
+                              or np.any(self.flat_bounds[2:] <= self.flat_bounds[:2])):
+                raise ValueError("Flat mode requires explicit surveyed odom rectangle xmin,ymin,xmax,ymax")
+            if not np.isfinite(self.relative_goal) or self.relative_goal < 0:
+                raise ValueError("Invalid relative goal")
             width = param("width_m", .171)
             length = param("length_m", .212)
             self.stride = param("cloud_stride", 2)
@@ -207,6 +217,30 @@ def main():
                     self.status("insufficient_sensor_data",depth_points=len(points),laser_hits=len(hits))
                     return
                 xyz,sensor,state,obstacles = prepare_inputs(points,hits,camera,laser,body)
+                if not self.goal_initialized:
+                    if self.relative_goal > 0:
+                        self.goal = state[:2]+self.relative_goal*ARENA_SCALE*np.array([np.cos(state[2]),np.sin(state[2])])
+                    self.goal_initialized = True
+                if self.flat:
+                    if max(abs(attitude[0]),abs(attitude[1])) > np.deg2rad(5):
+                        self.status("flat_tilt_rejected")
+                        return
+                    world = points @ camera[0].T + camera[1]
+                    # Above-floor returns and below-floor anomalies are vetoes.
+                    depth_obstacles = world[np.abs(world[:,2]-body[1][2])>.025,:2]*ARENA_SCALE
+                    combined = np.vstack((obstacles,depth_obstacles))
+                    u,event,diag = flat_proposal(state,self.goal,combined,self.flat_bounds,self.config)
+                    if not fresh_pair(ns,self.get_clock().now().nanoseconds,self.max_age):
+                        self.status("expired_during_planning")
+                        return
+                    self.status(event,mode="surveyed_flat_shadow",stamp_ns=ns[1],
+                                forward_mps=float(u[0]/ARENA_SCALE),lateral_mps=0.,
+                                yaw_rad_s=float(u[0]*np.tan(u[1])/self.config.wheelbase),
+                                pose_xy_m=(state[:2]/ARENA_SCALE).tolist(),
+                                goal_xy_m=(self.goal/ARENA_SCALE).tolist(),
+                                depth_obstacles=len(depth_obstacles),laser_hits=len(hits),
+                                callback_ms=1000*(time.monotonic()-started),**diag)
+                    return
                 height = (camera[1]-body[1])[2]
                 if not np.isfinite(height) or height <= 0:
                     raise ValueError("body_frame must have its origin at ground level")
