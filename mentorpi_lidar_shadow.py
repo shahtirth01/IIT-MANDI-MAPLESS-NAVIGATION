@@ -45,7 +45,7 @@ def propose(ranges, angles, rmin, rmax, rotation, translation, bearing, distance
         far=valid & (r>d+required+.05)
         if np.any(missing & ~(bracket & np.roll(far,1)&np.roll(far,-1))):
             return False
-        if missing.sum()>max(1,int(.03*mask.sum())):
+        if missing.sum()>max(1,int(.10*mask.sum())):
             return False
         return bool(np.all(r[mask & valid]>d+required))
     # Restrict direction selection to observed candidate corridors.
@@ -130,7 +130,7 @@ def main():
                         reused=int(use.sum())
                 self.previous=(stamp.nanoseconds,xy.copy(),yaw,angles.copy(),current.copy())
                 v,w,event=propose(current,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
-                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=0,diagnostic_reusable_beams=reused,coverage_model='isolated_gap_shadow_v2')
+                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=0,diagnostic_reusable_beams=reused,coverage_model='isolated_gap_shadow_v3')
             except Exception as e:
                 self.previous=None
                 self.report("unavailable",forward_mps=0.,yaw_rad_s=0.,reason=str(e))
