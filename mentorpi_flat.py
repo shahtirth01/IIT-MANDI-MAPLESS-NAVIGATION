@@ -1,0 +1,73 @@
+"""Restricted flat-floor shadow planning. No motor output.
+
+Floor continuity is an explicit operator assumption, not a depth measurement.
+Only use on a surveyed, enclosed level floor without holes or drop-offs.
+"""
+import numpy as np
+from scipy.spatial import cKDTree
+from dataclasses import replace
+from iit_mandi_navigation import (ARENA_SCALE, Config, Navigator, LocalTerrain,
+                                  solve_nmpc, rollout, norm, wrap)
+
+class FlatClearance:
+    """Conservative circular footprint against measured obstacle endpoints
+    and a finite operator-surveyed rectangle. NOT a drop-off detector.
+    Coordinates are in the shared planner's internal scaled units.
+    """
+    def __init__(self, obstacles, bounds, c):
+        self.c = c
+        self.radius = .5*np.hypot(c.width,c.length)
+        self.bounds = np.asarray(bounds,dtype=float)
+        self.tree = cKDTree(obstacles) if len(obstacles) else None
+
+    def margins(self, xy, heading=None):
+        xy = np.atleast_2d(xy)
+        edge = np.min(np.column_stack((xy-self.bounds[:2], self.bounds[2:]-xy)),axis=1)
+        d = self.tree.query(xy)[0] if self.tree is not None else np.full(len(xy),np.inf)
+        return np.minimum(edge,d)-self.radius-self.c.clearance
+
+    def terms(self, xy, heading):
+        xy=np.atleast_2d(xy)
+        out=np.zeros((len(xy),5))
+        out[:,4]=self.c.clearance/np.clip(self.margins(xy)+self.c.clearance,.1,4*self.c.clearance)
+        return out
+
+    def path(self,start,end):
+        d=float(norm(end-start))
+        xy=np.linspace(start,end,max(2,int(np.ceil(d/.15))+1))
+        if self.margins(xy).min()<.075:
+            return None
+        return self.terms(xy,0).max(axis=0)
+
+def flat_proposal(state,goal,obstacles,bounds,c):
+    """Independent short-horizon SLSQP proposal, starting from rest.
+    Deliberately no reverse, no cached commands, no actuator publication.
+    """
+    c=replace(c,v_min=0.,v_max=.05*ARENA_SCALE,
+              stride_limit=.05*ARENA_SCALE,terminal_radius=.015*ARENA_SCALE)
+    terrain=FlatClearance(obstacles,bounds,c)
+    margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
+    report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0)
+    zero=np.zeros(2)
+    if margin<.015:
+        return zero,"flat_pose_blocked",report
+    distance=float(norm(goal-state[:2]))
+    if distance<=c.tolerance:
+        return zero,"flat_goal",report
+    bearing=float(wrap(np.arctan2(*(goal-state[:2])[::-1])-state[2]))
+    if abs(bearing)>np.deg2rad(30):
+        return zero,"flat_heading_outside_demo",report
+    candidates=[]
+    for angle in [0.,-.10,.10,-.20,.20]:
+        h=state[2]+angle
+        d=min(distance,c.stride_limit)
+        target=state[:2]+d*np.array([np.cos(h),np.sin(h)])
+        if terrain.path(state[:2],target) is not None and norm(goal-target)<distance:
+            candidates.append((float(norm(goal-target)),target))
+    report["flat_candidates"]=len(candidates)
+    for _,target in sorted(candidates,key=lambda x:x[0]):
+        report["flat_solver_calls"]+=1
+        u=solve_nmpc(state,target,zero,terrain,c)
+        if u is not None and np.isfinite(u).all():
+            return u[0],"flat_proposal",report
+    return zero,"flat_no_feasible_solution",report
