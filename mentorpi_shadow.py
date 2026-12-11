@@ -101,6 +101,10 @@ def main():
                 raise ValueError("Invalid IMU timestamp tolerance")
             self.goal = np.array([param("goal_x_m", 1.), param("goal_y_m", 0.)])*ARENA_SCALE
             self.flat = param("flat_floor", False)
+            self.level_calibrate = param("calibrate_level_floor", False)
+            self.level_reference = None
+            if self.level_calibrate and not self.flat:
+                raise ValueError("Level reference requires surveyed flat-floor shadow mode")
             self.relative_goal = param("relative_goal_m", 0.)
             self.flat_bounds = np.asarray(param("surveyed_bounds_m", [0.,0.,0.,0.]))*ARENA_SCALE
             self.goal_initialized = False
@@ -147,7 +151,35 @@ def main():
                 raise ValueError("No timestamp-matched IMU orientation")
             imu_ns, frame, rpy = min(candidates, key=lambda sample: abs(sample[0]-stamp.nanoseconds))
             mount_r, _ = rigid(self.tf.lookup_transform(self.pivot, frame, stamp).transform)
-            corrected, attitude = tilt_correct(sensor_tf, self.lookup(self.pivot, stamp), mount_r, rpy)
+            pivot = self.lookup(self.pivot, stamp)
+            if self.level_calibrate:
+                def gravity_body(angles):
+                    return (Rotation.from_euler("xyz", angles).as_matrix() @ mount_r.T).T @ np.array([0.,0.,1.])
+                if self.level_reference is None:
+                    samples = [x for x in self.imu_samples if x[1] == frame]
+                    if len(samples)<40 or samples[-1][0]-samples[0][0]<2e9:
+                        raise ValueError("Level calibration collecting stationary samples")
+                    g = np.array([gravity_body(x[2]) for x in samples])
+                    mean = g.mean(axis=0)
+                    mean /= np.linalg.norm(mean)
+                    spread = np.max(np.arccos(np.clip(g @ mean,-1.,1.)))
+                    tilt = np.arccos(np.clip(mean[2],-1.,1.))
+                    if spread > np.deg2rad(.5) or tilt > np.deg2rad(10):
+                        raise ValueError("Level calibration rejected: unstable or excessive initial tilt")
+                    self.level_reference = Rotation.align_vectors([[0.,0.,1.]],[mean])[0]
+                    self.get_logger().info("Stationary level-floor reference established; shadow only")
+                g = self.level_reference.apply(gravity_body(rpy))
+                roll = float(np.arctan2(g[1],g[2]))
+                pitch = float(np.arctan2(-g[0],np.hypot(g[1],g[2])))
+                pivot_r,pivot_t = pivot
+                yaw = np.arctan2(pivot_r[1,0],pivot_r[0,0])
+                desired = Rotation.from_euler("xyz",[roll,pitch,yaw]).as_matrix()
+                delta = desired @ pivot_r.T
+                sensor_r,sensor_t = sensor_tf
+                corrected = (delta @ sensor_r,pivot_t+delta @ (sensor_t-pivot_t))
+                attitude = (roll,pitch)
+            else:
+                corrected, attitude = tilt_correct(sensor_tf,pivot,mount_r,rpy)
             if abs(attitude[0]) > self.config.roll_max or abs(attitude[1]) > self.config.pitch_max:
                 raise ValueError("Measured attitude exceeds nominal terrain limits")
             return corrected, attitude, imu_ns
@@ -224,7 +256,7 @@ def main():
                     self.goal_initialized = True
                 if self.flat:
                     if max(abs(attitude[0]),abs(attitude[1])) > np.deg2rad(5):
-                        self.status("flat_tilt_rejected")
+                        self.status("flat_tilt_rejected",attitude_rad=list(attitude))
                         return
                     world = points @ camera[0].T + camera[1]
                     # Above-floor returns and below-floor anomalies are vetoes.
@@ -281,6 +313,7 @@ def main():
                                 depth_obstacles=len(depth_obstacles),laser_hits=len(hits),
                                 near_depth=near_depth,near_lidar=near_lidar,near_plane=plane,
                                 near_depth_without_imu=raw_near,attitude_rad=list(attitude),
+                                oldest_sensor_stamp_ns=min(ns),level_calibrated=self.level_reference is not None,
                                 callback_ms=1000*(time.monotonic()-started),**diag)
                     return
                 height = (camera[1]-body[1])[2]
