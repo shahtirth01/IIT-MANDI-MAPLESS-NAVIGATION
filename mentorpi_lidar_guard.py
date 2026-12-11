@@ -12,7 +12,7 @@ def check(d,now):
         if not math.isfinite(v) or not math.isfinite(w):
             return 0.,0.
         # Reused-beam proposals are diagnostic only.
-        if d.get("reused_beams",1)!=0:
+        if d.get("reused_beams",1)!=0 or d.get("invalid_beams",1)!=0:
             return 0.,0.
         if d["event"]=="forward_candidate" and abs(v-.05)<1e-9 and w==0:
             return v,w
