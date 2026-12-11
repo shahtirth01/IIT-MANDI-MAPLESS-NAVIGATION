@@ -59,16 +59,17 @@ def forward_guard(state, obstacles, terrain, distance_m=.20):
 
 def flat_proposal(state,goal,obstacles,bounds,c):
     """Restricted constant-speed receding-horizon steering optimization.
-    The 0.05 m/s setting was observed to turn raised wheels, not calibrated
-    on the floor. The alternative to a feasible moving plan is always zero.
+    The 0.10 m/s and 0.30 rad/s limits are experimental, not yet
+    physically calibrated. Shadow validation only until braking is verified. The alternative to a feasible moving plan is always zero.
     No actuator publication; no GP/KL claim for this mode.
     """
-    speed=.05*ARENA_SCALE
+    speed=.10*ARENA_SCALE
+    max_yaw=.30
     c=replace(c,v_min=0.,v_max=speed)
     terrain=FlatClearance(obstacles,bounds,c)
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
     report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0,
-                flat_speed_model="constant_speed_steering_nmpc_v1")
+                flat_speed_model="constant_speed_steering_nmpc_v2")
     zero=np.zeros(2)
     guard,nearest=forward_guard(state,obstacles,terrain)
     report.update(forward_guard_margin_m=guard,nearest_forward_obstacle_m=nearest,
@@ -88,12 +89,16 @@ def flat_proposal(state,goal,obstacles,bounds,c):
     # representation; the actual actuator receives forward speed and yaw rate.
     times=np.linspace(0.,.6,13)
     target=state[:2]+min(distance,speed*times[-1])*(goal-state[:2])/distance
-    def trajectory(w):
-        mid=state[2]+w*times/2
-        ds=speed*times*np.sinc(w*times/(2*np.pi))
+    def trajectory(w, ts=times):
+        mid=state[2]+w*ts/2
+        ds=speed*ts*np.sinc(w*ts/(2*np.pi))
         return state[:2]+ds[:,None]*np.column_stack((np.cos(mid),np.sin(mid)))
     def constraints(x):
-        return terrain.margins(trajectory(float(x[0])))-speed*.025
+        w=float(x[0])
+        # Validate both the prediction horizon and the full 20 cm swept arc.
+        arc_times=np.linspace(0.,.20*ARENA_SCALE/speed,81)
+        return np.r_[terrain.margins(trajectory(w))-speed*.025,
+                     terrain.margins(trajectory(w,arc_times))-(.015+.00125)*ARENA_SCALE]
     def cost(x):
         w=float(x[0])
         p=trajectory(w)
@@ -102,13 +107,13 @@ def flat_proposal(state,goal,obstacles,bounds,c):
     report["flat_candidates"]=1
     report["flat_solver_calls"]=1
     try:
-        result=minimize(cost,[0.],method="SLSQP",bounds=[(-.03,.03)],
+        result=minimize(cost,[0.],method="SLSQP",bounds=[(-max_yaw,max_yaw)],
                         constraints=[dict(type="ineq",fun=constraints)],
                         options=dict(maxiter=25,ftol=1e-8))
         if not result.success or not np.isfinite(result.x).all() or constraints(result.x).min()<0:
             return zero,"flat_no_feasible_solution",report
         w=float(result.x[0])
-        if abs(w)>.03+1e-10 or norm(goal-trajectory(w)[-1])>=distance:
+        if abs(w)>max_yaw+1e-10 or norm(goal-trajectory(w)[-1])>=distance:
             return zero,"flat_no_feasible_solution",report
         steer=float(np.arctan(w*c.wheelbase/speed))
         return np.array([speed,steer]),"flat_proposal",report
