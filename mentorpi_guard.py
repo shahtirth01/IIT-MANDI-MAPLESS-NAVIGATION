@@ -45,7 +45,8 @@ def main():
             self.latest = None
             self.received = -math.inf
             self.last_stamp = 0
-            self.previous = None
+            self.received_count = 0
+            self.receive_reason = 'no_message'
             qos=QoSProfile(depth=1,durability=DurabilityPolicy.VOLATILE,
                            reliability=ReliabilityPolicy.RELIABLE)
             self.sub=self.create_subscription(String,"/mentorpi_shadow/decision",self.receive,qos)
@@ -53,6 +54,7 @@ def main():
             self.diag=self.create_publisher(String,"~/decision",qos)
             self.timer=self.create_timer(.05,self.tick)
         def receive(self,msg):
+            self.received_count += 1
             try:
                 d=json.loads(msg.data)
                 if not isinstance(d,dict):
@@ -60,12 +62,15 @@ def main():
                 stamp=d.get("stamp_ns",0)
                 if type(stamp) is not int or stamp<=self.last_stamp:
                     self.latest=None
+                    self.receive_reason = 'missing_or_nonmonotonic_stamp:' + str(d.get('event'))
                     return
                 self.last_stamp=stamp
                 self.latest=d
                 self.received=time.monotonic()
+                self.receive_reason = 'received'
             except (ValueError,TypeError):
                 self.latest=None
+                self.receive_reason = 'invalid_json'
         def command(self,v,w):
             if self.pub is not None:
                 t=Twist()
@@ -74,11 +79,32 @@ def main():
                 self.pub.publish(t)
         def tick(self):
             v,w=0.,0.
-            if self.latest is not None and time.monotonic()-self.received<=MAX_AGE:
-                v,w=safe_command(self.latest,self.get_clock().now().nanoseconds)
+            age_ms = None
+            receipt_ms = None
+            reason = self.receive_reason
+            event = None
+            if self.latest is not None:
+                event = self.latest.get("event")
+                now_ns = self.get_clock().now().nanoseconds
+                age_ms = (now_ns-self.latest["stamp_ns"])/1e6
+                receipt_ms = (time.monotonic()-self.received)*1000
+                if receipt_ms > MAX_AGE*1000:
+                    reason = "receipt_timeout"
+                else:
+                    v,w=safe_command(self.latest,now_ns)
+                    if v > 0:
+                        reason = "accepted"
+                    elif event != "flat_proposal":
+                        reason = "planner_stop"
+                    elif not 0 <= age_ms <= MAX_AGE*1000:
+                        reason = "sensor_stamp_age"
+                    else:
+                        reason = "proposal_fields_rejected"
             self.command(v,w)
             self.diag.publish(String(data=json.dumps(dict(enabled=self.enabled,
-                forward_mps=v,yaw_rad_s=w,output_topic=self.output))))
+                forward_mps=v,yaw_rad_s=w,output_topic=self.output,
+                reason=reason,source_event=event,sensor_age_ms=age_ms,
+                receipt_age_ms=receipt_ms,received_count=self.received_count))))
         def stop(self):
             self.command(0.,0.)
 
