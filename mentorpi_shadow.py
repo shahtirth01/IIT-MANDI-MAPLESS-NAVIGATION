@@ -242,6 +242,26 @@ def main():
                     zrel = world[:,2]-body[1][2]
                     near_depth = near_report(depth_obstacles,zrel[np.abs(zrel)>.025])
                     near_lidar = near_report(obstacles)
+                    # Diagnostic only: test if the close patch is a horizontal surface.
+                    delta = world[:,:2]-body[1][:2]
+                    cs,sn = np.cos(state[2]),np.sin(state[2])
+                    forward = delta[:,0]*cs+delta[:,1]*sn
+                    lateral = -delta[:,0]*sn+delta[:,1]*cs
+                    patch = np.column_stack((forward,lateral,zrel))
+                    patch = patch[(forward>.22)&(forward<.50)&(np.abs(lateral)<.18)&(np.abs(zrel)<.15)]
+                    plane = dict(count=len(patch))
+                    if len(patch)>=30:
+                        centroid = patch.mean(axis=0)
+                        _,singular,vh = np.linalg.svd(patch-centroid,full_matrices=False)
+                        normal = vh[-1]
+                        if normal[2]<0:
+                            normal=-normal
+                        residual = (patch-centroid)@normal
+                        plane.update(height_m=float(centroid[2]),
+                                     tilt_deg=float(np.degrees(np.arccos(np.clip(normal[2],-1,1)))),
+                                     rms_m=float(np.sqrt(np.mean(residual**2))),
+                                     xy_span_m=np.ptp(patch[:,:2],axis=0).tolist(),
+                                     height_quantiles_m=np.quantile(patch[:,2],[.05,.5,.95]).tolist())
                     combined = np.vstack((obstacles,depth_obstacles))
                     u,event,diag = flat_proposal(state,self.goal,combined,self.flat_bounds,self.config)
                     if not fresh_pair(ns,self.get_clock().now().nanoseconds,self.max_age):
@@ -253,7 +273,7 @@ def main():
                                 pose_xy_m=(state[:2]/ARENA_SCALE).tolist(),
                                 goal_xy_m=(self.goal/ARENA_SCALE).tolist(),
                                 depth_obstacles=len(depth_obstacles),laser_hits=len(hits),
-                                near_depth=near_depth,near_lidar=near_lidar,
+                                near_depth=near_depth,near_lidar=near_lidar,near_plane=plane,
                                 callback_ms=1000*(time.monotonic()-started),**diag)
                     return
                 height = (camera[1]-body[1])[2]
