@@ -6,6 +6,7 @@ Only use on a surveyed, enclosed level floor without holes or drop-offs.
 import time
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.optimize import minimize
 from dataclasses import replace
 from iit_mandi_navigation import (ARENA_SCALE, Config, Navigator, LocalTerrain,
                                   solve_nmpc, rollout, norm, wrap)
@@ -57,15 +58,17 @@ def forward_guard(state, obstacles, terrain, distance_m=.20):
     return surplus,nearest
 
 def flat_proposal(state,goal,obstacles,bounds,c):
-    """Independent short-horizon SLSQP proposal, starting from rest.
-    Deliberately no reverse, no cached commands, no actuator publication.
+    """Restricted constant-speed receding-horizon steering optimization.
+    The 0.05 m/s setting was observed to turn raised wheels, not calibrated
+    on the floor. The alternative to a feasible moving plan is always zero.
+    No actuator publication; no GP/KL claim for this mode.
     """
-    c=replace(c,v_min=0.,v_max=.05*ARENA_SCALE,
-              stride_limit=.05*ARENA_SCALE,terminal_radius=.015*ARENA_SCALE,
-              control_blocks=2)
+    speed=.05*ARENA_SCALE
+    c=replace(c,v_min=0.,v_max=speed)
     terrain=FlatClearance(obstacles,bounds,c)
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
-    report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0)
+    report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0,
+                flat_speed_model="constant_speed_steering_nmpc_v1")
     zero=np.zeros(2)
     guard,nearest=forward_guard(state,obstacles,terrain)
     report.update(forward_guard_margin_m=guard,nearest_forward_obstacle_m=nearest,
@@ -75,26 +78,39 @@ def flat_proposal(state,goal,obstacles,bounds,c):
     distance=float(norm(goal-state[:2]))
     if distance<=c.tolerance:
         return zero,"flat_goal",report
-    if guard<0.:
+    if guard<.015:
         return zero,"flat_forward_blocked",report
     bearing=float(wrap(np.arctan2(*(goal-state[:2])[::-1])-state[2]))
-    if abs(bearing)>np.deg2rad(30):
+    if abs(bearing)>np.deg2rad(15):
         return zero,"flat_heading_outside_demo",report
-    candidates=[]
-    for angle in [0.,-.10,.10,-.20,.20]:
-        h=state[2]+angle
-        d=min(distance,c.stride_limit)
-        target=state[:2]+d*np.array([np.cos(h),np.sin(h)])
-        if terrain.path(state[:2],target) is not None and norm(goal-target)<distance:
-            candidates.append((float(norm(goal-target)),target))
-    report["flat_candidates"]=len(candidates)
-    terrain.deadline = time.monotonic() + .20
-    for _,target in sorted(candidates,key=lambda x:x[0])[:1]:
-        report["flat_solver_calls"]+=1
-        try:
-            u=solve_nmpc(state,target,zero,terrain,c)
-        except TimeoutError:
-            return zero,'flat_solver_timeout',report
-        if u is not None and np.isfinite(u).all():
-            return u[0],"flat_proposal",report
-    return zero,"flat_no_feasible_solution",report
+    # Short fixed-speed horizon, with a conservative 0.20 m forward guard.
+    # Optimize angular velocity, then convert to the existing virtual steering
+    # representation; the actual actuator receives forward speed and yaw rate.
+    times=np.linspace(0.,.6,13)
+    target=state[:2]+min(distance,speed*times[-1])*(goal-state[:2])/distance
+    def trajectory(w):
+        mid=state[2]+w*times/2
+        ds=speed*times*np.sinc(w*times/(2*np.pi))
+        return state[:2]+ds[:,None]*np.column_stack((np.cos(mid),np.sin(mid)))
+    def constraints(x):
+        return terrain.margins(trajectory(float(x[0])))-speed*.025
+    def cost(x):
+        w=float(x[0])
+        p=trajectory(w)
+        return float(np.sum((p[-1]-target)**2)+.1*w*w)
+    terrain.deadline=time.monotonic()+.20
+    report["flat_candidates"]=1
+    report["flat_solver_calls"]=1
+    try:
+        result=minimize(cost,[0.],method="SLSQP",bounds=[(-.03,.03)],
+                        constraints=[dict(type="ineq",fun=constraints)],
+                        options=dict(maxiter=25,ftol=1e-8))
+        if not result.success or not np.isfinite(result.x).all() or constraints(result.x).min()<0:
+            return zero,"flat_no_feasible_solution",report
+        w=float(result.x[0])
+        if abs(w)>.03+1e-10 or norm(goal-trajectory(w)[-1])>=distance:
+            return zero,"flat_no_feasible_solution",report
+        steer=float(np.arctan(w*c.wheelbase/speed))
+        return np.array([speed,steer]),"flat_proposal",report
+    except TimeoutError:
+        return zero,"flat_solver_timeout",report
