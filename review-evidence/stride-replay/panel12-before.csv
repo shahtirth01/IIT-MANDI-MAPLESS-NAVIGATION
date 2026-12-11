@@ -1,0 +1,2 @@
+tick,kl,gp_update,solve,event,sub_x,sub_y,clearance_m,retreat_pose_margin_m,retreat_swept_surplus_m,retreat_guard,route_event,checkpoint_x,checkpoint_y,saved_alternatives,candidate_count,direct_clear_m,low_return_m,departure_deg,goal_offset_deg,preview_x,preview_y,branch_penalties,x,y,yaw,speed,steer,compute_ms
+1,,1,0,no_feasible_subgoal,,,,,,,,,,,0,0.035,0.32501810191029257,,,,,0,1.6622516556291391,0.31893687707641194,2.320333000202652,0.0,0.0,157.50609900010204

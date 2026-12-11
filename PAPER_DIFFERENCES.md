@@ -71,3 +71,7 @@ Separate image-derived height fields supply the simulated sensor for the additio
 ## Heading-dependent pitch and roll
 
 The optional --heading-aware variant applies pitch and roll limits in body coordinates to observed slope estimates. It retains the original footprint inflation, roughness, step, support and clearance criteria. A cached distance field per 5-degree heading bin bounds projected gradients over the bin. Predicted motion uses its yaw; straight candidate corridors use the corridor heading. Tilted synthetic scans in this variant use an attitude rotation whose local tangent matches the terrain gradient. This models attitude for sensing and traversability; the motion integrator remains planar. The paired atlas study isolates the heading mask from the change to four-sector, ideal-IMU scanning. See image_suite/heading-test.
+
+## Recovery stride and reverse diagnostics (Sections III-B/C)
+
+When the nominal recovery stride admits no curvature-limited arc, halve the target distance down to one grid spacing and evaluate each new arc and continuation on the same terrain field. The solver and swept-command guard still check the selected motion. The initial 12 cm search on reconstructed atlas panel 12, seed 7, found zero arcs. Its 3 cm search found 17. This recovered a first action on this scan. The run still ended outside the goal tolerance. Log the estimated surplus when initiating retreat, at the next reverse endpoint, and over the swept reverse command. See [paired simulation results](review-evidence/stride-replay/README.md).

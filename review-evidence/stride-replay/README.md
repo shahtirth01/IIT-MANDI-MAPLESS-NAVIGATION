@@ -1,0 +1,9 @@
+# Guarded simulation replay
+
+Base main commit `405bda9b2d81d7ef59cb94c1255a79d4bb331834`. Development uses seed 7 for both endpoints and sensor noise on the generated arenas. Atlas endpoints are fixed. Seed 47291 is reserved for final evaluation. All comparisons use adaptive NMPC, the default single level scan, guarded recovery, a 500-tick cap, KL 375, 1/30 m goal radius and 0.050 m required footprint clearance.
+
+The first scan on atlas panel 12 admitted zero arcs at 12 and 6 cm and 17 arcs at 3 cm, with the original steering limit and the original terrain and clearance checks. After the change the controller issued a validated first command, drove 4.26 mm in total and stopped 1.230 m from its goal. Three other initial rejections admitted a shorter arc (panels 16, 18 and 19). Panels 14, 17 and 20 already had negative estimated clearance surplus at the initial pose. [First-scan probes](first-scan.csv)
+
+On generated arena 4, seed 7, the stopped-pose and first attempted reverse-endpoint surpluses were −90.14 mm and −91.38 mm. The swept surplus including interpolation reserve was −91.55 mm. No reverse distance was driven. The active guard rejected a motion that started below the clearance threshold. On atlas panel 15 both the stopped-pose and reverse-endpoint estimates were also negative.
+
+An independent offline test rounds a hypothetical continuous path to an eight-connected node chain on each atlas panel. It allows a 1 cm reduction of the clearance threshold and expands the goal disk by half a cell diagonal to cover rounding. None of the ten slope-proxy rasters connects the start to that expanded disk under even these optimistic conditions. This concerns the digitized, bilinearly interpolated evaluation proxy. It does not establish passability of the terrain depicted in the original image. Panels 14, 17 and 20 already violate the proxy clearance at the supplied start.

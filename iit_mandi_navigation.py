@@ -776,6 +776,17 @@ class RouteRecovery:
         self.penalties = [p for p in self.penalties if tick < p[3]]
         dist = norm(goal-state[:2])
         stride = min(c.stride_limit, dist)
+        ranked = self.rank_stride(state, goal, terrain, stride)
+        # Preserve the normal choice whenever the nominal stride fits. Recheck
+        # each shorter arc and its tangent on the same current-scan raster.
+        while not ranked and stride / 2 >= c.grid_step:
+            stride /= 2
+            ranked = self.rank_stride(state, goal, terrain, stride)
+        return ranked
+
+    def rank_stride(self, state, goal, terrain, stride):
+        c = self.c
+        dist = norm(goal-state[:2])
         # Score a short attainable target and the visible continuation of the same turn.
         # A radius-limited arc leads into a straight tangent after one stride.
         distances = np.arange(0., c.route_lookahead+.001, .15)
@@ -891,6 +902,7 @@ class RouteRecovery:
         reserve = norm(nxt[:2]-state[:2])/8
         surplus = float(np.min(terrain.margins(samples,np.linspace(state[2],nxt[2],len(samples)))) - reserve)
         if diagnostics is not None:
+            diagnostics["retreat_endpoint_margin_m"] = float(terrain.margins(nxt[:2], nxt[2])[0])
             diagnostics["retreat_swept_surplus_m"] = surplus
         if surplus < 0:
             if diagnostics is not None:
@@ -920,7 +932,7 @@ class Navigator:
         c, gp = self.c, self.gp
         self.tick += 1
         record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
-                      sub_y=None, clearance_m=None, retreat_pose_margin_m=None, retreat_swept_surplus_m=None, retreat_guard="")
+                      sub_y=None, clearance_m=None, retreat_pose_margin_m=None, retreat_endpoint_margin_m=None, retreat_swept_surplus_m=None, retreat_guard="")
         def stop(reason):
             self.buffer.clear()
             self.hold_ticks = 0
@@ -978,6 +990,7 @@ class Navigator:
                 record["low_return_m"] = float(np.min(along[low]))
         def recover(reason):
             if routes is not None and routes.begin_retreat(state, self.tick):
+                record["retreat_pose_margin_m"] = float(terrain.margins(state[:2], state[2])[0])
                 record.update(route_event=reason, checkpoint_x=routes.retreat.xy[0],
                               checkpoint_y=routes.retreat.xy[1], saved_alternatives=len(routes.retreat.alternatives))
                 return stop("begin_retreat")
@@ -1144,7 +1157,7 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
                 summary[key] /= ARENA_SCALE
         for r in rows:
             for key in ("x", "y", "speed", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
-                        "retreat_pose_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
+                        "retreat_pose_margin_m", "retreat_endpoint_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
                 if r.get(key) is not None:
                     r[key] /= ARENA_SCALE
     return summary, rows
@@ -1500,3 +1513,4 @@ def main():
 if __name__ == "__main__":
     with threadpool_limits(limits=1):
         main()
+
