@@ -8,14 +8,14 @@ import json
 import math
 import time
 
-MAX_FORWARD = .01
+MAX_FORWARD = .05
 MAX_YAW = .03
 MAX_AGE = .25
 
 def safe_command(data, now_ns):
     """Return (forward, yaw) or zero; never trust missing/invalid fields."""
     try:
-        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow":
+        if data["event"] != "flat_proposal" or data["mode"] != "surveyed_flat_shadow" or data.get("flat_speed_model") != "constant_speed_steering_nmpc_v1":
             return 0., 0.
         stamp = data["stamp_ns"]
         if type(stamp) is not int or not 0 <= now_ns-stamp <= int(MAX_AGE*1e9):
@@ -24,9 +24,9 @@ def safe_command(data, now_ns):
             ("forward_mps","yaw_rad_s","lateral_mps","forward_guard_margin_m","flat_pose_margin_m"))
         if not all(map(math.isfinite,(v,w,lat,margin,pose))):
             return 0., 0.
-        if not (0 < v <= .05 and abs(w)<=MAX_YAW and abs(lat)<1e-9 and margin>=.015 and pose>=.015):
+        if not (abs(v-MAX_FORWARD) <= 1e-9 and abs(w)<=MAX_YAW and abs(lat)<1e-9 and margin>=.015 and pose>=.015):
             return 0., 0.
-        return min(v,MAX_FORWARD),w
+        return v,w
     except (KeyError,ValueError,TypeError,OverflowError):
         return 0.,0.
 
@@ -47,6 +47,7 @@ def main():
             self.last_stamp = 0
             self.received_count = 0
             self.receive_reason = 'no_message'
+            self.clear_since = None
             qos=QoSProfile(depth=1,durability=DurabilityPolicy.VOLATILE,
                            reliability=ReliabilityPolicy.RELIABLE)
             self.sub=self.create_subscription(String,"/mentorpi_shadow/decision",self.receive,qos)
@@ -100,6 +101,15 @@ def main():
                         reason = "sensor_stamp_age"
                     else:
                         reason = "proposal_fields_rejected"
+            if v <= 0:
+                self.clear_since = None
+            elif self.clear_since is None:
+                self.clear_since = time.monotonic()
+                v,w=0.,0.
+                reason="clearance_hold"
+            elif time.monotonic()-self.clear_since < .5:
+                v,w=0.,0.
+                reason="clearance_hold"
             self.command(v,w)
             self.diag.publish(String(data=json.dumps(dict(enabled=self.enabled,
                 forward_mps=v,yaw_rad_s=w,output_topic=self.output,
