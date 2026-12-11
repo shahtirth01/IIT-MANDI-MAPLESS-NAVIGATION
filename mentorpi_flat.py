@@ -43,6 +43,19 @@ class FlatClearance:
             return None
         return self.terms(xy,0).max(axis=0)
 
+def forward_guard(state, obstacles, terrain, distance_m=.20):
+    """Extra shadow-only stop envelope; not a certified braking model."""
+    delta = obstacles-state[:2]
+    cs,sn=np.cos(state[2]),np.sin(state[2])
+    forward=delta[:,0]*cs+delta[:,1]*sn
+    lateral=-delta[:,0]*sn+delta[:,1]*cs
+    corridor=(forward>=0)&(np.abs(lateral)<=terrain.radius+terrain.c.clearance)
+    nearest=float(np.min(forward[corridor])/ARENA_SCALE) if np.any(corridor) else None
+    travel=distance_m*ARENA_SCALE
+    samples=state[:2]+np.linspace(0.,travel,41)[:,None]*np.array([cs,sn])
+    surplus=float((terrain.margins(samples).min()-travel/80)/ARENA_SCALE)
+    return surplus,nearest
+
 def flat_proposal(state,goal,obstacles,bounds,c):
     """Independent short-horizon SLSQP proposal, starting from rest.
     Deliberately no reverse, no cached commands, no actuator publication.
@@ -54,11 +67,16 @@ def flat_proposal(state,goal,obstacles,bounds,c):
     margin=float(terrain.margins(state[:2])[0]/ARENA_SCALE)
     report=dict(flat_pose_margin_m=margin,flat_candidates=0,flat_solver_calls=0)
     zero=np.zeros(2)
+    guard,nearest=forward_guard(state,obstacles,terrain)
+    report.update(forward_guard_margin_m=guard,nearest_forward_obstacle_m=nearest,
+                  nearest_obstacle_m=float(terrain.tree.query(state[:2])[0]/ARENA_SCALE) if terrain.tree is not None else None)
     if margin<.015:
         return zero,"flat_pose_blocked",report
     distance=float(norm(goal-state[:2]))
     if distance<=c.tolerance:
         return zero,"flat_goal",report
+    if guard<0.:
+        return zero,"flat_forward_blocked",report
     bearing=float(wrap(np.arctan2(*(goal-state[:2])[::-1])-state[2]))
     if abs(bearing)>np.deg2rad(30):
         return zero,"flat_heading_outside_demo",report
