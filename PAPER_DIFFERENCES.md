@@ -75,3 +75,5 @@ The optional --heading-aware variant applies pitch and roll limits in body coord
 ## MentorPi shadow input
 
 Instead of the paper's 3D LiDAR input, the ROS 2 shadow adapter fits the terrain GP to depth-camera XYZ observations and excludes occupied planar LiDAR endpoint cells before footprint inflation. TF supplies timestamped odometry-frame poses. The ROS adapter scales physical metres into the miniature simulation convention and reports nominal forward/yaw motion with zero lateral velocity. Paper thresholds and motion assumptions have not been calibrated to this sensor pair. Local tests exercise point decoding, frame transforms and obstacle exclusion. Live ROS timing and real sensor behaviour remain unverified.
+
+The adapter checks both acquisition times before and after planning. A result that expires during computation clears planner state and emits a timing diagnostic. A unit test covers the freshness boundary for the older sensor.

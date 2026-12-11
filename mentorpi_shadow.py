@@ -52,6 +52,11 @@ def prepare_inputs(depth, laser, camera_tf, laser_tf, body_tf):
     return to_sensor(depth_world, sensor), sensor, np.r_[body_t[:2]*ARENA_SCALE, yaw], laser_world_xy
 
 
+def fresh_pair(stamps_ns, now_ns, max_age_s):
+    limit_ns = round(max_age_s * 1_000_000_000)
+    return all(t > 0 and 0 <= now_ns - t <= limit_ns for t in stamps_ns)
+
+
 def main():
     import rclpy
     from rclpy.node import Node
@@ -111,7 +116,7 @@ def main():
                 times = [Time.from_msg(m.header.stamp) for m in (scan,cloud)]
                 ns = [t.nanoseconds for t in times]
                 now = self.get_clock().now().nanoseconds
-                if any(t<=0 or not 0 <= (now-t)*1e-9 <= self.max_age for t in ns):
+                if not fresh_pair(ns, now, self.max_age):
                     self.nav = None
                     self.status("invalid_or_stale_stamp")
                     return
@@ -134,10 +139,15 @@ def main():
                 if self.nav is None:
                     self.nav = Navigator(self.goal,"adaptive",replace(self.config,sensor_height=height*ARENA_SCALE))
                 u,record = self.nav.act(xyz,sensor,state,obstacle_xy=obstacles)
+                callback_ms = 1000 * (time.monotonic() - self.last_pair)
+                if not fresh_pair(ns, self.get_clock().now().nanoseconds, self.max_age):
+                    self.nav = None
+                    self.status("expired_during_planning", stamp_ns=ns[1], callback_ms=callback_ms)
+                    return
                 self.status(record["event"],stamp_ns=ns[1],depth_points=len(points),laser_hits=len(hits),
                             forward_mps=float(u[0]/ARENA_SCALE),lateral_mps=0.,
                             yaw_rad_s=float(u[0]*np.tan(u[1])/self.config.wheelbase),
-                            callback_ms=1000*(time.monotonic()-self.last_pair))
+                            callback_ms=callback_ms)
             except (TransformException,ValueError,TypeError,np.linalg.LinAlgError) as exc:
                 self.nav = None
                 self.status("unavailable",reason=str(exc))

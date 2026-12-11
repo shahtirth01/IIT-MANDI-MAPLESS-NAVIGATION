@@ -3,10 +3,16 @@ from types import SimpleNamespace as NS
 import numpy as np
 from dataclasses import replace
 from iit_mandi_navigation import ARENA_SCALE, Config, LocalTerrain, to_world, Navigator
-from mentorpi_shadow import depth_xyz, laser_xyz, prepare_inputs
+from mentorpi_shadow import depth_xyz, fresh_pair, laser_xyz, prepare_inputs
 
 
 class SensorTests(unittest.TestCase):
+    def test_pair_age_includes_older_sensor_and_planning_time(self):
+        stamps = (1_000_000_000, 1_080_000_000)
+        self.assertTrue(fresh_pair(stamps, 1_500_000_000, .5))
+        self.assertFalse(fresh_pair(stamps, 1_500_000_001, .5))
+        self.assertFalse(fresh_pair(stamps, 1_079_999_999, .5))
+
     def test_padded_big_endian_cloud(self):
         buf=bytearray(80)
         pts=np.ndarray((2,2,3),dtype=">f4",buffer=buf,strides=(40,16,4))
