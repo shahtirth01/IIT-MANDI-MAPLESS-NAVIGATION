@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 from threadpoolctl import threadpool_limits
 
 from iit_mandi_navigation import ARENA_KL, ARENA_SCALE, Config, Navigator, to_sensor
+from mentorpi_profile import WIDTH_M, LENGTH_M, PLANNING_RADIUS_M, planning_radius
 from mentorpi_flat import flat_proposal
 
 
@@ -113,8 +114,9 @@ def main():
                 raise ValueError("Flat mode requires explicit surveyed odom rectangle xmin,ymin,xmax,ymax")
             if not np.isfinite(self.relative_goal) or self.relative_goal < 0:
                 raise ValueError("Invalid relative goal")
-            width = param("width_m", .171)
-            length = param("length_m", .212)
+            width = param("width_m", WIDTH_M)
+            length = param("length_m", LENGTH_M)
+            radius = planning_radius(width, length, param("planning_radius_m", PLANNING_RADIUS_M))
             self.stride = param("cloud_stride", 2)
             self.max_age = param("max_age_s", .5)
             slop = param("sync_slop_s", .08)
@@ -122,7 +124,7 @@ def main():
                     np.isfinite([width,length,self.max_age,slop,*self.goal]).all()):
                 raise ValueError("Invalid geometry, goal or synchronization parameters")
             self.config = replace(Config(), width=width*ARENA_SCALE,length=length*ARENA_SCALE,
-                                  recovery=True, heading_aware=True, kl_threshold=ARENA_KL)
+                                  minimum_body_radius=radius*ARENA_SCALE, recovery=True, heading_aware=True, kl_threshold=ARENA_KL)
             self.tf = Buffer()
             self.listener = TransformListener(self.tf,self)
             self.publisher = self.create_publisher(String,"~/decision",10)
@@ -368,3 +370,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

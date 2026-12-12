@@ -20,3 +20,18 @@ Replace the cloud topic and frame names with those advertised by the running dri
 For replay, record the actual scan and cloud topics plus /tf and /tf_static. Capture any additional dynamic transform sources required by your setup. Play the bag with `ros2 bag play BAG --clock` and launch this node with `-p use_sim_time:=true`. For the first comparison use the same stationary pose and goal with clear floor and a box ahead. Compare depth and laser counts, planner events and callback latency. No ROS runtime or physical sensor bag was available during branch validation.
 
 An `expired_during_planning` event means at least one sensor timestamp exceeded the age limit during computation. The node reports callback time, discards planner state and omits the velocity proposal.
+
+
+## Planner and fusion handoff after the flat-floor session
+
+The default body dimensions are 0.212 m long and 0.171 m wide. Both planning adapters use the greater of the centered body half-diagonal and the configured planning radius (0.16 m by default, from the lab costmap setting). This assumes the assembled footprint is centered on base_footprint. Measure the farthest wheel, bracket and sensor projection from that origin on the assembled robot to confirm coverage. The additional footprint clearance remains 0.05 m. A 0.42 m opening is the geometric minimum for this disc. Flat proposal checks add a further 0.015 m reserve and a sampled sweep allowance.
+
+The [seed-7 generated-map audit](review-evidence/mentorpi-profile/map-geometry-seed7.csv) re-evaluates the existing sampled passage through gate centers with this profile. Fifteen layouts retain a clearance witness, three contain undersized slots (15, 17, 19), and two have an uncertified witness (14, 16). This audit uses offline map geometry. The online planner still receives local observations and a goal. Ground-truth traversals, tire contact and sensing coverage are separate questions.
+
+The fusion handoff currently takes stamped camera XYZ and planar LaserScan with frame IDs and timestamped transforms. Depth returns supply measured ground samples, planar hits veto cells, and unknown ground stays unsupported. A future fused grid needs to distinguish observed traversable ground, occupied or unsafe ground, and unknown ground. Preserve acquisition times and frames. Never encode a missing beam or an unobserved depth cell as measured floor.
+
+For the flat-floor diagnostic, a 5 cm high patch 28 cm ahead is still capable of vetoing a proposal. Its cause needs synchronized clear-floor and real-obstacle observations plus a floor reference. Both corrected and uncorrected heights are logged by the existing adapter. A reported pitch offset of about 6 degrees can independently exceed the flat-mode 5 degree tilt limit. A stale TF or sensor pair prevents interpreting either result.
+
+The planar-only planner now reports forward_sector_beams, forward_invalid_beams and forward_rejection when it evaluates scan coverage. An early pose veto or insufficient scan ends the check before those fields exist. A global invalid count alone does not identify a blocked corridor. Reusable prior beams are diagnostic only. The current planar guard rejects commands using reused beams.
+
+The fused flat diagnostic and its guard share 0.05 m/s forward and 0.15 rad/s yaw limits. They allow independent yaw and use zero lateral speed. The reported raised-wheel test establishes wheel rotation at 0.05 m/s. Ground speed, stopping distance and the expiry of stale command-based odometry still need independent measurement. The fused relay continues to reject attempts to arm. Treat a proposal, a relay acceptance, measured body motion and a physically measured final goal distance as four distinct observations.

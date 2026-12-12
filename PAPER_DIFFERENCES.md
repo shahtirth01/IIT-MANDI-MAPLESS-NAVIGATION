@@ -77,3 +77,16 @@ The optional --heading-aware variant applies pitch and roll limits in body coord
 Instead of the paper's 3D LiDAR input, the ROS 2 shadow adapter fits the terrain GP to depth-camera XYZ observations and excludes occupied planar LiDAR endpoint cells before footprint inflation. TF supplies timestamped odometry-frame poses. The ROS adapter scales physical metres into the miniature simulation convention and reports nominal forward/yaw motion with zero lateral velocity. Paper thresholds and motion assumptions have not been calibrated to this sensor pair. Local tests exercise point decoding, frame transforms and obstacle exclusion. Live ROS timing and real sensor behaviour remain unverified.
 
 The adapter checks both acquisition times before and after planning. A result that expires during computation clears planner state and emits a timing diagnostic. A unit test covers the freshness boundary for the older sensor.
+
+
+## MentorPi algorithm profile after the flat-floor replay
+
+| Manuscript section | Corresponding behavior and limitation |
+|---|---|
+| Terrain representation and Eqs. 2–7 | The fused terrain shadow supplies camera XYZ for the sparse GP and forward KL trigger. It uses planar laser endpoints to veto occupied cells. The recovery plane fits measured coordinates while preserving the support and raw-break screens. KL 375 is the miniature scan calibration. Transfer to the MS200 plus depth camera has no measured calibration yet. |
+| Candidate selection, Eqs. 8–10 | The terrain path retains footprint-inflated candidate checking and the verified shorter-stride fallback. MentorPi uses the configured 16 cm disc or the body half-diagonal, whichever is larger. The surveyed flat and planar-only paths evaluate local headings directly. |
+| NMPC and intermittent control, Eqs. 11–14 | The terrain path retains constrained direct shooting, bounded inputs, rates, lateral acceleration, sampled swept clearance and a terminal ball. The default guarded scheduler can replan on invalidation or buffer exhaustion. The surveyed flat and planar-only planners do not solve this optimization. Measured time and pose freshness remain independent acceptance conditions. |
+| Section IV and Eq. 23 | The terrain diagnostic still rolls out the virtual bicycle and converts its nominal speed and steering into yaw rate. The flat branch permits independent yaw on the Mecanum base; lateral speed remains zero. Neither branch establishes the paper's recursive feasibility or terminal invariance assumptions for MentorPi. |
+| Section V evaluation | The 0.5 m flat replay uses ideal pose feedback and a surveyed empty rectangle. It checks proposal-to-guard compatibility, an inflated obstacle rejection and goal capture. The geometric audit reuses the generated gate-center witnesses. Neither supplies measured closed-loop robot motion. |
+
+The planning radius and nominal dimensions are configurable assumptions for a centered body frame. Physical step, roughness, tilt, braking, slip and speed tracking remain uncalibrated. See [MentorPi planner handoff](MENTORPI.md#planner-and-fusion-handoff-after-the-flat-floor-session).

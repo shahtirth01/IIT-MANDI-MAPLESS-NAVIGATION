@@ -4,10 +4,11 @@ Unknown scan sectors are not treated as free space.
 """
 import json
 import math
+from mentorpi_profile import WIDTH_M, LENGTH_M, PLANNING_RADIUS_M, planning_radius
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-def propose(ranges, angles, rmin, rmax, rotation, translation, bearing, distance, radius=.137):
+def propose(ranges, angles, rmin, rmax, rotation, translation, bearing, distance, radius=PLANNING_RADIUS_M, diagnostics=None):
     """Conservative local candidates in body frame, units metres/radians."""
     r=np.asarray(ranges,dtype=float)
     a=np.asarray(angles,dtype=float)
@@ -23,43 +24,54 @@ def propose(ranges, angles, rmin, rmax, rotation, translation, bearing, distance
         return 0.,0.,"goal"
     # Check observed beam coverage of each swept disk in the lidar frame.
     # No-return/invalid beams veto translation rather than imply clearance.
-    def clear(direction,length):
+    def clear(direction,length,detail=None):
+        def reject(reason):
+            if detail is not None:
+                detail["forward_rejection"] = reason
+            return False
         centers=np.linspace(0,length,41)[:,None]*np.array([math.cos(direction),math.sin(direction)])
         if np.min(np.linalg.norm(centers[:,None,:]-p[None,:,:],axis=2))<required+length/80:
-            return False
+            return reject("swept_obstacle")
         # Check coverage of disk at the forward endpoint, in scan coordinates.
         q=(np.r_[centers[-1],0.]-translation)@rotation
         # The scan plane is horizontal; use its planar coordinates only.
         d=np.hypot(q[0],q[1])
         if d<=required:
-            return False
+            return reject("endpoint_inside_envelope")
         da=np.arcsin(min(1.,required/d))
         diff=np.arctan2(np.sin(a-np.arctan2(q[1],q[0])),np.cos(a-np.arctan2(q[1],q[0])))
         mask=np.abs(diff)<=da
+        if detail is not None:
+            detail.update(forward_sector_beams=int(mask.sum()), forward_invalid_beams=int((mask & ~valid).sum()))
         if mask.sum()<3:
-            return False
+            return reject("insufficient_sector")
         # Experimental shadow-only gap test: at most one isolated missing
         # beam at a time, bracketed by fresh long returns. Never invent a range.
         missing=mask & ~valid
         bracket=np.roll(valid,1)&np.roll(valid,-1)
         far=valid & (r>d+required+.05)
         if np.any(missing & ~(bracket & np.roll(far,1)&np.roll(far,-1))):
-            return False
+            return reject("unbracketed_gap")
         if missing.sum()>max(1,int(.10*mask.sum())):
-            return False
-        return bool(np.all(r[mask & valid]>d+required))
+            return reject("too_many_gaps")
+        if not np.all(r[mask & valid]>d+required):
+            return reject("range_too_short")
+        return True
     # Restrict direction selection to observed candidate corridors.
+    forward_clear = clear(0., .25, diagnostics)
+    if diagnostics is not None and forward_clear:
+        diagnostics["forward_rejection"] = "clear"
     choices=[]
     for offset in np.deg2rad([0,15,-15,30,-30,45,-45,60,-60,90,-90]):
         direction=math.atan2(math.sin(bearing+offset),math.cos(bearing+offset))
-        if clear(direction,.25):
+        if (forward_clear if direction == 0. else clear(direction,.25)):
             choices.append((abs(offset)+.25*abs(direction),direction))
     if not choices:
         return 0.,0.,"blocked"
     direction=min(choices)[1]
     if abs(direction)>math.radians(10):
         return 0.,float(np.clip(direction,-.15,.15)),"turn_candidate"
-    if not clear(0.,.25):
+    if not forward_clear:
         return 0.,0.,"blocked"
     return .05,0.,"forward_candidate"
 
@@ -77,6 +89,10 @@ def main():
             self.goal_distance=self.declare_parameter("relative_goal_m",.5).value
             if not math.isfinite(self.goal_distance) or not 0<self.goal_distance<=.5:
                 raise ValueError("Initial shadow test limited to 0.5 m")
+            self.radius = planning_radius(
+                self.declare_parameter("width_m", WIDTH_M).value,
+                self.declare_parameter("length_m", LENGTH_M).value,
+                self.declare_parameter("planning_radius_m", PLANNING_RADIUS_M).value)
             self.goal=None
             self.tf=Buffer()
             self.listener=TransformListener(self.tf,self)
@@ -129,8 +145,9 @@ def main():
                         merged[use]=np.maximum(msg.range_min,pr[use]-.02)
                         reused=int(use.sum())
                 self.previous=(stamp.nanoseconds,xy.copy(),yaw,angles.copy(),current.copy())
-                v,w,event=propose(current,angles,msg.range_min,msg.range_max,R,T,bearing,distance)
-                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=0,diagnostic_reusable_beams=reused,coverage_model='isolated_gap_shadow_v3')
+                detail = {"planning_radius_m": self.radius}
+                v,w,event=propose(current,angles,msg.range_min,msg.range_max,R,T,bearing,distance,self.radius,detail)
+                self.report(event,forward_mps=v,yaw_rad_s=w,stamp_ns=stamp.nanoseconds,goal_error_m=distance,pose_xy_m=xy.tolist(),invalid_beams=int((~valid).sum()),reused_beams=0,diagnostic_reusable_beams=reused,coverage_model='isolated_gap_shadow_v3',**detail)
             except Exception as e:
                 self.previous=None
                 self.report("unavailable",forward_mps=0.,yaw_rad_s=0.,reason=str(e))
@@ -145,3 +162,4 @@ def main():
         rclpy.try_shutdown()
 if __name__=="__main__":
     main()
+

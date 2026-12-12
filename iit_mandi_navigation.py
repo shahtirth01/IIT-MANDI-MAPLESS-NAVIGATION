@@ -74,6 +74,11 @@ class Config:
     route_lookahead: float = 12.
     branch_memory_ticks: int = 350
     reverse_speed: float = 1.4
+    minimum_body_radius: float = 0.
+
+    @property
+    def body_radius(self):
+        return max(self.minimum_body_radius, .5*math.hypot(self.width, self.length))
 
 
 def norm(v):
@@ -204,7 +209,7 @@ class MiniArena:
         points = [start, *(self.rotate(x, mid, self.turns) for x, mid, _ in self.gates), goal]
         path = np.vstack([np.linspace(a, b, 301) for a, b in zip(points, points[1:])])
         spacing = np.max(norm(np.diff(path, axis=0)))
-        radius = .5*math.hypot(c.width, c.length)/ARENA_SCALE
+        radius = c.body_radius/ARENA_SCALE
         clearance = float(np.min(self.clearance(path)) - radius - .5*spacing)
         slope_bound = .012*5 + sum(peak/(width*math.sqrt(math.e)) for _, _, peak, width in self.hills)
         if self.grade_x or self.grade_y:
@@ -524,7 +529,9 @@ class LocalTerrain:
                 trusted_pts = (.8*world[trusted] + .2*predicted[trusted]) if c.gp_correction else world[trusted]
             dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
             dp, ip = dp.reshape(count, -1), ip.reshape(count, -1)
-            pts = trusted_pts[ip]
+            # GP displacement can tilt a plane on otherwise well-observed ground.
+            # Recovery still requires both raw and corrected return support.
+            pts = raw if c.recovery else trusted_pts[ip]
             centered = pts - np.mean(pts, axis=1, keepdims=True)
             xy = centered[:, :, :2]
             gram = xy.transpose(0, 2, 1) @ xy
@@ -561,7 +568,7 @@ class LocalTerrain:
         self.jump = self.jump.reshape(self.shape)
         # f is a lower bound on clearance from the footprint to rejected raster cells:
         # circumscribed footprint plus cell and interpolation allowances.
-        self.radius = .5*math.hypot(c.width, c.length)
+        self.radius = c.body_radius
         self.support_mask = mask
         self.heading_fields = {}
         all_headings = mask & (np.arctan(norm(self.slope)) <= min(c.pitch_max, c.roll_max))
@@ -780,6 +787,17 @@ class RouteRecovery:
         self.penalties = [p for p in self.penalties if tick < p[3]]
         dist = norm(goal-state[:2])
         stride = min(c.stride_limit, dist)
+        ranked = self.rank_stride(state, goal, terrain, stride)
+        # Preserve the normal choice whenever the nominal stride fits. Recheck
+        # each shorter arc and its tangent on the same current-scan raster.
+        while not ranked and stride / 2 >= c.grid_step:
+            stride /= 2
+            ranked = self.rank_stride(state, goal, terrain, stride)
+        return ranked
+
+    def rank_stride(self, state, goal, terrain, stride):
+        c = self.c
+        dist = norm(goal-state[:2])
         # Score a short attainable target and the visible continuation of the same turn.
         # A radius-limited arc leads into a straight tangent after one stride.
         distances = np.arange(0., c.route_lookahead+.001, .15)
@@ -895,6 +913,7 @@ class RouteRecovery:
         reserve = norm(nxt[:2]-state[:2])/8
         surplus = float(np.min(terrain.margins(samples,np.linspace(state[2],nxt[2],len(samples)))) - reserve)
         if diagnostics is not None:
+            diagnostics["retreat_endpoint_margin_m"] = float(terrain.margins(nxt[:2], nxt[2])[0])
             diagnostics["retreat_swept_surplus_m"] = surplus
         if surplus < 0:
             if diagnostics is not None:
@@ -924,7 +943,7 @@ class Navigator:
         c, gp = self.c, self.gp
         self.tick += 1
         record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
-                      sub_y=None, clearance_m=None, retreat_pose_margin_m=None, retreat_swept_surplus_m=None, retreat_guard="")
+                      sub_y=None, clearance_m=None, retreat_pose_margin_m=None, retreat_endpoint_margin_m=None, retreat_swept_surplus_m=None, retreat_guard="")
         def stop(reason):
             self.buffer.clear()
             self.hold_ticks = 0
@@ -982,6 +1001,7 @@ class Navigator:
                 record["low_return_m"] = float(np.min(along[low]))
         def recover(reason):
             if routes is not None and routes.begin_retreat(state, self.tick):
+                record["retreat_pose_margin_m"] = float(terrain.margins(state[:2], state[2])[0])
                 record.update(route_event=reason, checkpoint_x=routes.retreat.xy[0],
                               checkpoint_y=routes.retreat.xy[1], saved_alternatives=len(routes.retreat.alternatives))
                 return stop("begin_retreat")
@@ -1134,7 +1154,7 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
         # Evaluate geometry after control has finished and convert logs to miniature SI units.
         xy = np.array([[r["x"], r["y"]] for r in rows] + [state[:2].tolist()])/ARENA_SCALE
         gaps = norm(np.diff(xy, axis=0))
-        body = .5*math.hypot(c.width, c.length)/ARENA_SCALE
+        body = c.body_radius/ARENA_SCALE
         clearance = np.min(scene.clearance(xy)) - body - .5*gaps.max()
         scores = [r["kl"] for r in rows if r["kl"] is not None]
         summary.update(scene=f"map-{scene.number:02d}", footprint_clearance_lower_bound_m=float(clearance),
@@ -1148,7 +1168,7 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
                 summary[key] /= ARENA_SCALE
         for r in rows:
             for key in ("x", "y", "speed", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
-                        "retreat_pose_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
+                        "retreat_pose_margin_m", "retreat_endpoint_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
                 if r.get(key) is not None:
                     r[key] /= ARENA_SCALE
     return summary, rows
@@ -1310,6 +1330,15 @@ def self_test():
     nav = Navigator([15., 0.], "adaptive", c)
     u, record = nav.act(np.empty((0, 3)), sensor, state)
     assert record["event"] == "insufficient_scan" and not np.any(u)
+    # An observed flat floor permits motion; removing the near-body returns
+    # from that same scan must still veto even the shortest recovery stride.
+    flat_config = replace(c, recovery=True, kl_threshold=ARENA_KL)
+    for points, expected in ((scan, "initial"),
+                             (scan[norm(scan[:, :2]) > c.length], "no_feasible_subgoal")):
+        test_nav = Navigator([16., 0.], "adaptive", flat_config)
+        command, result = test_nav.act(points, sensor, state)
+        assert result["event"] == expected
+        assert (command[0] > 0) == (expected == "initial")
     # Exercise the recovery state machine on real accepted/rejected scan rasters.
     recovery_config = replace(c, recovery=True)
     routes = RouteRecovery(recovery_config)
@@ -1504,3 +1533,4 @@ def main():
 if __name__ == "__main__":
     with threadpool_limits(limits=1):
         main()
+
