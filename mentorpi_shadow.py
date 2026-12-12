@@ -124,7 +124,7 @@ def main():
                     np.isfinite([width,length,self.max_age,slop,*self.goal]).all()):
                 raise ValueError("Invalid geometry, goal or synchronization parameters")
             self.config = replace(Config(), width=width*ARENA_SCALE,length=length*ARENA_SCALE,
-                                  minimum_body_radius=radius*ARENA_SCALE, recovery=True, heading_aware=True, kl_threshold=ARENA_KL)
+                                  minimum_body_radius=radius*ARENA_SCALE, recovery=False, schedule="paper", heading_aware=True, kl_threshold=ARENA_KL)
             self.tf = Buffer()
             self.listener = TransformListener(self.tf,self)
             self.publisher = self.create_publisher(String,"~/decision",10)

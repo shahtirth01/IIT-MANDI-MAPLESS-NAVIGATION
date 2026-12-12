@@ -525,6 +525,8 @@ class LocalTerrain:
                 trusted_pts = world.copy()
                 if c.gp_correction:
                     trusted_pts[trusted] += .2*(predicted[trusted]-world[trusted])
+            elif c.schedule == "paper" and c.gp_correction:
+                trusted_pts = predicted[trusted]
             else:
                 trusted_pts = (.8*world[trusted] + .2*predicted[trusted]) if c.gp_correction else world[trusted]
             dp, ip = cKDTree(trusted_pts[:, :2]).query((grid[:, None, :]+offsets).reshape(-1, 2))
@@ -613,9 +615,14 @@ class LocalTerrain:
         if c.heading_aware:
             lateral = lateral/np.hypot(1., dx*cs + dy*sn)
         roll = np.abs(np.arctan(lateral))/c.roll_max
+        if c.schedule == "paper":
+            distance = self.margins(xy, heading) + c.clearance
+            clearance_ratio = c.clearance / (np.maximum(distance, 0.) + 1e-6)
+        else:
+            clearance_ratio = c.clearance/np.clip(self.field(self.clearance, xy), .1, 4*c.clearance)
         return np.column_stack((pitch, roll, self.field(self.rough, xy)/c.rough_max,
                                 self.field(self.jump, xy)/c.step_max,
-                                c.clearance/np.clip(self.field(self.clearance, xy), .1, 4*c.clearance)))
+                                clearance_ratio))
 
     def path(self, start, end):
         length = norm(end-start)
@@ -630,7 +637,57 @@ class LocalTerrain:
 TERRAIN_WEIGHTS = np.array([50., 20., 10., 100., 4.])
 
 
+def paper_subgoal(state, goal, previous, terrain, c):
+    """Eqs. 8–10 on the angular profile of the locally verified raster."""
+    pos = state[:2]
+    if np.max(np.abs(goal-pos)) <= c.grid_extent and terrain.path(pos, goal) is not None:
+        return goal.copy()
+    # A ray ends at its first unverified sample. Adjacent rays with the
+    # same quantized reach define a segment of the unfolded local boundary.
+    spacing = .18
+    radii = np.arange(0., c.grid_extent, spacing)
+    angles = np.deg2rad(np.arange(-180., 180., 4.))
+    headings = angles + state[2]
+    unit = np.column_stack((np.cos(headings), np.sin(headings)))
+    xy = pos + unit[:, None, :] * radii[None, :, None]
+    margins = terrain.margins(xy.reshape(-1, 2), np.repeat(headings, len(radii)))
+    counts = np.logical_and.accumulate(margins.reshape(len(angles), -1) >= spacing/2, axis=1).sum(axis=1)
+    reach = radii[np.maximum(0, counts-1)]
+    bands = np.floor(reach/c.grid_step).astype(int)
+    # Start at a segment boundary so a contiguous rear sector is not split at pi.
+    changes = np.flatnonzero(bands != np.roll(bands, 1))
+    start = int(changes[0]) if len(changes) else 0
+    order = np.roll(np.arange(len(angles)), -start)
+    bounds = np.r_[0, np.flatnonzero(np.diff(bands[order]))+1, len(order)]
+    best_cost, best = np.inf, None
+    da = np.deg2rad(4.)
+    for left, right in zip(bounds[:-1], bounds[1:]):
+        representative = reach[order[left:right]].min()
+        width = representative*(right-left)*da
+        slots = int(width/(c.width+c.segment_margin))
+        if width <= c.width+c.segment_margin:
+            continue
+        low = angles[order[left]] - da/2
+        spread = (right-left)*da
+        bearings = [low+spread/2]
+        if slots >= 3:
+            bearings.extend(low+(np.arange(slots)+.5)*spread/slots)
+        for bearing in bearings:
+            yaw = state[2]+bearing
+            g = pos + min(representative,c.stride_limit)*np.array([np.cos(yaw),np.sin(yaw)])
+            terms = terrain.path(pos, g)
+            if terms is None:
+                continue
+            switch = norm(g-previous) if previous is not None else 0.
+            cost = 5.*(TERRAIN_WEIGHTS @ terms**2) + norm(goal-g) + .2*wrap(bearing) + 5.*switch
+            if cost < best_cost:
+                best_cost, best = cost, g
+    return best
+
+
 def subgoal(state, goal, previous, terrain, c):
+    if c.schedule == "paper":
+        return paper_subgoal(state, goal, previous, terrain, c)
     pos = state[:2]
     look = min(norm(goal-pos), c.stride_limit)
     goal_bearing = wrap(np.arctan2(*(goal-pos)[::-1])-state[2])
@@ -693,11 +750,13 @@ def rollout(state, controls, c):
 
 def solve_nmpc(state, target, last, terrain, c):
     """Direct shooting with move blocking and SLSQP; validate the returned trajectory."""
+    paper = c.schedule == "paper"
+    decisions = c.reuse_ticks if paper else c.control_blocks
     block = np.minimum(np.arange(c.horizon)*c.control_blocks//c.horizon, c.control_blocks-1)
     distance = norm(target-state[:2])
     bearing = wrap(np.arctan2(*(target-state[:2])[::-1])-state[2])
     # Each decision is an increment per tick in one block, then integrated to controls.
-    initial = np.zeros((c.control_blocks, 2))
+    initial = np.zeros((decisions, 2))
     initial[0] = [np.clip((distance/c.dt/c.horizon-last[0])/5, -c.acceleration*c.dt,
                           c.acceleration*c.dt), np.clip(bearing/5, -c.steer_rate*c.dt, c.steer_rate*c.dt)]
     cache_x, cache = None, None
@@ -705,7 +764,12 @@ def solve_nmpc(state, target, last, terrain, c):
         nonlocal cache_x, cache
         if cache_x is not None and np.array_equal(x, cache_x):
             return cache
-        du = x.reshape(-1, 2)[block]
+        increments = x.reshape(-1, 2)
+        if paper:
+            # Nc independent moves, followed by zero increments (Eq. 14).
+            du = np.pad(increments, ((0, c.horizon-decisions), (0, 0)))
+        else:
+            du = increments[block]
         u = last + np.cumsum(du, axis=0)
         states = rollout(state, u, c)
         # The bound covers the complete footprint between discrete poses.
@@ -721,7 +785,11 @@ def solve_nmpc(state, target, last, terrain, c):
         head_cost = (d2 - along*np.sqrt(d2+1e-12))/(d2+.25)
         terms = terrain.terms(starts[:, :2], starts[:, 2])
         terminal2 = np.sum((states[-1, :2]-target)**2)
-        cost = (3.*d2.sum() + 4.*head_cost.sum() + np.sum(u*u*[1.5, 2.25])
+        heading_cost = 4.*head_cost.sum()
+        if paper:
+            yaw_error = wrap(starts[:, 2] - np.arctan2(delta[:, 1], delta[:, 0]))
+            heading_cost = 2.*np.where(d2 > 1e-12, yaw_error**2, 0.).sum()
+        cost = (3.*d2.sum() + heading_cost + np.sum(u*u*[1.5, 2.25])
                 + np.sum(du*du*[2.70, 2.50]) + 2.5*np.sum((terms**2) @ TERRAIN_WEIGHTS)
                 + 15.*terminal2 + 2.*u[-1, 0]**2)
         lat = u[:, 0]**2*np.tan(u[:, 1])/c.wheelbase
@@ -730,7 +798,7 @@ def solve_nmpc(state, target, last, terrain, c):
         cache_x, cache = x.copy(), (cost, margins, u)
         return cache
     bounds = [(-c.acceleration*c.dt, c.acceleration*c.dt),
-              (-c.steer_rate*c.dt, c.steer_rate*c.dt)]*c.control_blocks
+              (-c.steer_rate*c.dt, c.steer_rate*c.dt)]*decisions
     result = minimize(lambda x:evaluate(x)[0], initial.ravel(), method="SLSQP", bounds=bounds,
                       constraints=[{"type":"ineq", "fun":lambda x:evaluate(x)[1]}],
                       options={"maxiter":65, "ftol":1e-5})
@@ -925,6 +993,8 @@ class RouteRecovery:
 class Navigator:
     """One tick consumes an XYZ LiDAR scan, sensor pose [x,y,z,yaw], and robot [x,y,yaw]."""
     def __init__(self, goal, mode, c):
+        if c.schedule == "paper" and (c.recovery or c.always_update or not c.gp_correction):
+            raise ValueError("Paper schedule requires KL scheduling, GP reconstruction and no recovery")
         self.goal, self.mode, self.c = np.asarray(goal, float), mode, c
         gp_config = c if mode == "adaptive" else replace(c, retain_scans=1, forget=1.)
         self.gp, self.pid = SparseTerrainGP(gp_config), PID()
