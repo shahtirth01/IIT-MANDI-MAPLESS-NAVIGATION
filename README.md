@@ -1,5 +1,11 @@
 # IIT-MANDI-MAPLESS-NAVIGATION
 
+## Stage 1 · MentorPi with simulated 3D LiDAR
+
+[Results and trajectory archives](review-evidence/stage1/README.md) · [Locked simulation profile](mentorpi_3d.py) · [Paper assumptions](PAPER_DIFFERENCES.md#stage-1)
+
+The Stage 1 entry point is mentorpi_3d.py. It uses a 360° synthetic scanner with ideal attitude compensation. The historical CLI below has different defaults. No planar sensing, fusion or robot commands are involved. Terrain acceptance remains unmet.
+
 ## Where to start
 
 | Branch | Purpose |
