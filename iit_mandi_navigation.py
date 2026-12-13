@@ -75,6 +75,8 @@ class Config:
     branch_memory_ticks: int = 350
     reverse_speed: float = 1.4
     minimum_body_radius: float = 0.
+    segment_at_target_radius: bool = False
+    reachable_segments: bool = False
 
     @property
     def body_radius(self):
@@ -651,8 +653,18 @@ def paper_subgoal(state, goal, previous, terrain, c):
     unit = np.column_stack((np.cos(headings), np.sin(headings)))
     xy = pos + unit[:, None, :] * radii[None, :, None]
     margins = terrain.margins(xy.reshape(-1, 2), np.repeat(headings, len(radii)))
+    if c.reachable_segments:
+        # Segment physical ground before applying the circular body inflation.
+        # terrain.path still tests the entire inflated swept footprint.
+        connected = np.logical_and.accumulate(margins.reshape(len(angles),-1) >= spacing/2,axis=1)
+        safe_reach = radii[np.maximum(0,connected.sum(axis=1)-1)]
+        margins = margins + terrain.radius
     counts = np.logical_and.accumulate(margins.reshape(len(angles), -1) >= spacing/2, axis=1).sum(axis=1)
     reach = radii[np.maximum(0, counts-1)]
+    # In the experimental discretization compare adjacent rays at the radius
+    # at which their targets will actually be placed.
+    if c.segment_at_target_radius:
+        reach = np.minimum(reach, c.stride_limit)
     bands = np.floor(reach/c.grid_step).astype(int)
     # Start at a segment boundary so a contiguous rear sector is not split at pi.
     changes = np.flatnonzero(bands != np.roll(bands, 1))
@@ -672,9 +684,26 @@ def paper_subgoal(state, goal, previous, terrain, c):
         bearings = [low+spread/2]
         if slots >= 3:
             bearings.extend(low+(np.arange(slots)+.5)*spread/slots)
+        radius = min(representative, c.stride_limit)
+        if c.reachable_segments:
+            # Intersect the angular segment with forward circular arcs under
+            # the steering limit; keep the original terrain and switch cost.
+            aim = np.arctan2(*(goal-pos)[::-1]) - state[2]
+            limit = np.arcsin(min(1.,radius*np.tan(c.steer_max)/(2*c.wheelbase)))
+            for angle in (aim, 0., -limit, limit):
+                if (angle-low) % (2*np.pi) <= spread:
+                    bearings.append(angle)
         for bearing in bearings:
+            if c.reachable_segments and abs(wrap(bearing)) > limit+1e-10:
+                continue
             yaw = state[2]+bearing
-            g = pos + min(representative,c.stride_limit)*np.array([np.cos(yaw),np.sin(yaw)])
+            target_radius = radius
+            if c.reachable_segments:
+                index = int(round((wrap(bearing)+np.pi)/da)) % len(angles)
+                target_radius = min(radius, safe_reach[index])
+                if target_radius <= c.terminal_radius or 2*abs(np.sin(bearing)) > target_radius*np.tan(c.steer_max)/c.wheelbase:
+                    continue
+            g = pos + target_radius*np.array([np.cos(yaw),np.sin(yaw)])
             terms = terrain.path(pos, g)
             if terms is None:
                 continue
@@ -1009,7 +1038,7 @@ class Navigator:
         self.recent_elevations = deque(maxlen=c.elevation_history)
         self.routes = RouteRecovery(c) if c.recovery else None
 
-    def act(self, scan, sensor, state, obstacle_xy=None):
+    def act(self, scan, sensor, state, obstacle_xy=None, terrain_memory=None, kl_policy=None):
         c, gp = self.c, self.gp
         self.tick += 1
         record = dict(tick=self.tick, kl=None, gp_update=0, solve=0, event="", sub_x=None,
@@ -1043,12 +1072,17 @@ class Navigator:
         if not first:
             score, predicted, trusted = gp.observe(world)
             record["kl"] = score
-        update = first or c.always_update or self.mode != "adaptive" or record["kl"] > c.kl_threshold
+        threshold = c.kl_threshold if kl_policy is None else kl_policy.threshold
+        update = first or c.always_update or self.mode != "adaptive" or record["kl"] > threshold
         if update:
             gp.fit(world, sensor, self.tick)
-            _, predicted, trusted = gp.observe(world)
+            fit_score, predicted, trusted = gp.observe(world)
+            if kl_policy is not None:
+                kl_policy.after_fit(fit_score)
             self.counts["gp_updates"] += 1
             record["gp_update"] = 1
+        if terrain_memory is not None:
+            world, predicted, trusted = terrain_memory.integrate(world, predicted, trusted, state)
         terrain = LocalTerrain(world, predicted, trusted, state, c, self.recent_elevations, obstacle_xy)
         if getattr(self, "capture_terrain", False):
             self.last_terrain = terrain
