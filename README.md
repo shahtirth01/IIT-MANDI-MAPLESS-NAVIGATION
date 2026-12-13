@@ -1,6 +1,19 @@
 # IIT-MANDI-MAPLESS-NAVIGATION
 
-Mapless Navigation of vehicle on unstructured terrain.
+## Where to start
+
+| Branch | Purpose |
+|---|---|
+| `main` | Original miniature simulation and historical benchmarks |
+| `simulation/mentorpi-3d-lidar` | Active Stage 1 work. MentorPi footprint, simulated 360° 3D LiDAR and paper controller |
+| `simulation/guarded-short-strides` | Earlier recovery and shorter-stride experiments |
+| `simulation/mentorpi-adaptive-kl` | Earlier adaptive-threshold study using different sensors |
+| `mentorpi/planner-profile` | Previous vehicle profile, lab diagnostics and camera replay |
+| `mentorpi-planar-lidar-depth` | Sensor integration work |
+
+Keep Stage 1 results separate from planar obstacle avoidance, hardware runs and fusion. Earlier branches are retained for reproducibility.
+
+## Original simulator
 
 A one-file Python implementation of the navigation loop in *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment* by Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar. The default run selects a random miniature 2.5D arena and reports a seed for replay. It works offline after dependency installation. The navigator receives sensor returns, pose and destination. The navigator has no access to the ground-truth map.
 
