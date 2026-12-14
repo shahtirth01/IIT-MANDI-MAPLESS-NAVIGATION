@@ -32,7 +32,24 @@ class StationaryCheck(unittest.TestCase):
         self.assertFalse(u.any())
 
     def test_no_real_motion_or_invalid_data(self):
-        for v in ([.0001,0,YAW],[0,-.001,0],[0,0,.00011],[0,0,np.inf],[np.nan,0,0]):
+        for v in ([.0001,0,YAW],[0,-.001,0],[0,0,.00021],[0,0,np.inf],[np.nan,0,0]):
             u,s = preview(self.scan(180),.30,velocity=v)
             self.assertNotEqual(s,'tracking')
             self.assertFalse(u.any())
+
+    def test_residual_at_one_metre(self):
+        for sign in (-1,1):
+            raw = sign*np.array([1.225018287009227e-78,0,.00014256876020462612])
+            original = raw.copy()
+            for angle in (0,180):
+                scan = self.scan(angle)
+                u,state = preview(scan,1.,velocity=raw)
+                baseline,expected = preview(scan,1.,velocity=np.zeros(3))
+                self.assertEqual(state,expected)
+                np.testing.assert_allclose(u,baseline)
+            np.testing.assert_array_equal(original,raw)
+
+    def test_joint_threshold(self):
+        for raw in ([8e-7,-8e-7,0],[0,0,-.000201],[0,1.01e-6,0]):
+            self.assertEqual(preview(self.scan(180),1.,velocity=raw)[1],'motion_detected')
+        self.assertFalse(stationary_twist([0,-1e-6,STILL_YAW]).any())

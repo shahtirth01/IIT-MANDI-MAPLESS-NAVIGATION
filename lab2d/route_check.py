@@ -14,7 +14,8 @@ from robot import stamp, interlock, matrix, cloud
 
 
 # Provisional diagnostic deadband. Never applied to actual commands or moving robots.
-STILL_YAW = 1e-4
+STILL_LINEAR = 1e-6
+STILL_YAW = 2e-4
 
 
 def stationary_twist(raw):
@@ -23,8 +24,8 @@ def stationary_twist(raw):
     v = np.asarray(raw,dtype=float).copy()
     if v.shape!=(3,) or not np.isfinite(v).all():
         raise ValueError('invalid_twist')
-    if v[0]==0. and v[1]==0. and abs(v[2])<=STILL_YAW:
-        v[2] = 0.
+    if np.hypot(v[0],v[1])<=STILL_LINEAR and abs(v[2])<=STILL_YAW:
+        v[:] = 0.
     return v
 
 
@@ -99,7 +100,7 @@ def live(distance):
     first = None
     yaw_rates = []
     linear_speeds = []
-    recovered = 0
+    recovered = v2_recovered = 0
     worst = None
     deadline = time.monotonic()+15
     try:
@@ -149,6 +150,8 @@ def live(distance):
                         state='late_or_invalid'
                     if state=='tracking' and details.get('would_block_raw'):
                         recovered += 1
+                    if state=='tracking' and (np.any(velocity[:2]!=0.) or abs(velocity[2])>1e-4):
+                        v2_recovered += 1
                     if state=='tracking' and first is None:
                         first = u.round(4).tolist()
                 except Exception as exc:
@@ -157,7 +160,7 @@ def live(distance):
             streak = streak+1 if state=='tracking' else 0
             longest = max(streak,longest)
         print(json.dumps(dict(stationary_only=True,goal_m=distance,frames=sum(counts.values()),
-                              version=2,yaw_deadband_recoveries=recovered,
+                              version=3,v2_motion_recoveries=v2_recovered,yaw_deadband_recoveries=recovered,
                               max_abs_yaw_rad_s=max(yaw_rates,default=None),
                               max_linear_mps=max(linear_speeds,default=None),
                               worst_front_gap_deg_width_deg_span_bound_cm=worst,
