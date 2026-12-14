@@ -3,6 +3,7 @@ import time
 from collections import deque
 import numpy as np
 from scipy.spatial import cKDTree
+from escape import Escape
 from planner import Planner, ZERO, LIMIT, norm, shoot, subgoal
 from robot import matrix, stamp, main as adapter
 
@@ -32,8 +33,9 @@ class Detour(Planner):
         super().__init__()
         self.history = deque(maxlen=4)
         self.side = 0
+        self.escape = Escape()
 
-    def step(self,pos,hits):
+    def step(self,pos,hits,active=True):
         ranges = norm(hits,axis=1)
         if len(hits)<120 or not np.isfinite(ranges).all() or ranges.min()<LIMIT+.02:
             return self.stop('proximity')
@@ -53,11 +55,20 @@ class Detour(Planner):
             return self.stop('overshoot')
         tree = cKDTree(pts)
         self.gp.observe(hits/ranges[:,None],ranges)
+        recovery = self.escape.update(hits,pts,pos,time.monotonic(),active)
+        if recovery is not None:
+            self.last = recovery[0].copy()
+            self.target = None
+            return recovery
         prev = None if self.target is None else self.target-pos
         def bias(ends):
             return np.where(ends[:,:,0]<-.001,np.inf,
                             .65*np.maximum(0.,-self.side*ends[:,:,1]))
-        target = subgoal(tree,self.gp,g,prev,bias,reserve=.30)
+        if self.escape.mode=='sidestep':
+            self.side = self.escape.side
+            target = np.array([0.,self.side*.18])
+        else:
+            target = subgoal(tree,self.gp,g,prev,bias,reserve=.30)
         if target is None or target[0]<-.001:
             return self.stop('blocked')
         self.target = target+pos
@@ -91,7 +102,6 @@ class AvoidTrial:
     def reset(self):
         self.good = 0
         self.last = self.origin = self.odom_time = None
-        self.box = None
         self.pos = np.zeros(2)
         self.path = 0.
         self.planner = Detour()
@@ -113,7 +123,7 @@ class AvoidTrial:
         v = np.array([twist.linear.x,twist.linear.y])
         if (not np.isfinite(np.r_[pose,v,twist.angular.z,imu.angular_velocity.z]).all()
                 or abs(imu.angular_velocity.z)>.15 or abs(twist.angular.z)>.001
-                or v[0]<-.001 or norm(v)>.101 or (self.started is None and norm(v)>.001)):
+                or v[0]<-.061 or (v[0]<-.001 and self.planner.escape.mode not in ('reverse','choose_side')) or norm(v)>.101 or (self.started is None and norm(v)>.001)):
             raise ValueError('unexpected_motion')
         if self.origin is None:
             self.origin = pose.copy()
@@ -127,7 +137,7 @@ class AvoidTrial:
             if self.path>1.8 or abs(self.pos[1])>.60:
                 raise ValueError('travel_limit')
         self.odom_time = stamp(odom)
-        u,state = self.planner.step(self.pos,self.hits_checked(hits))
+        u,state = self.planner.step(self.pos,hits,active=self.started is not None)
         if state!='tracking':
             return ZERO,state
         if self.started is None:
@@ -138,19 +148,6 @@ class AvoidTrial:
             self.started = now
         return u,state
 
-    def hits_checked(self,hits):
-        # Require positive evidence of the intended stationary obstacle at launch.
-        if self.started is None:
-            front = hits[(hits[:,0]>.35)&(hits[:,0]<.70)&(np.abs(hits[:,1])<.16)]
-            if len(front)<5:
-                raise ValueError('box_not_seen')
-            self.box = np.median(front,axis=0)
-        elif np.count_nonzero(norm(hits+self.pos-self.box,axis=1)<.20)<3:
-            # Reject losing the reference instead of assuming the box disappeared.
-            raise ValueError('box_reference_lost')
-        return hits
-
-
 def main():
-    print('1 m supervised detour | estimated travel only | no reverse | 25 s maximum',flush=True)
+    print('1 m supervised detour | estimated travel only | can reverse and strafe | 25 s maximum',flush=True)
     adapter(trial=AvoidTrial())

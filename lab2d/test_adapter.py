@@ -32,8 +32,9 @@ class AdapterTest(unittest.TestCase):
         imu = N(header=N(stamp=h.stamp,frame_id='imu_link'),angular_velocity=N(z=0.))
         if trial=='avoid':
             params['confirm_detour'] = True
-            scan.ranges[:12] = .55
-            scan.ranges[-12:] = .55
+            if event!='open':
+                scan.ranges[:12] = .55
+                scan.ranges[-12:] = .55
         if trial=='empty':
             scan.ranges[-16:-2] = np.inf
         if trial=='lane':
@@ -93,7 +94,9 @@ class AdapterTest(unittest.TestCase):
             if enabled:
                 out = published['/cmd_vel']
                 self.assertGreater(out[-1].linear.x,0)
-                if trial=='avoid':
+                if event=='open':
+                    self.assertAlmostEqual(out[-1].linear.y,0.)
+                elif trial=='avoid':
                     self.assertGreater(abs(out[-1].linear.y),0)
                 if event=='gap':
                     scan.ranges[-15:-2] = np.inf
@@ -101,6 +104,8 @@ class AdapterTest(unittest.TestCase):
                 elif event=='lost_box':
                     scan.ranges[:] = 2.
                     advance()
+                    self.assertGreater(out[-1].linear.x,0.)
+                    bus['/lab/stop'](None,N())
                 elif event in ('obstacle','quality'):
                     if event=='obstacle':
                         scan.ranges[0] = .18 if trial=='avoid' else .48
@@ -175,6 +180,6 @@ class AdapterTest(unittest.TestCase):
 
     def test_avoid(self):
         self.exercise(False,None,'avoid')
-        for event in ['stop','estop','watchdog','stale','quality','obstacle','lost_box']:
+        for event in ['stop','estop','watchdog','stale','quality','obstacle','lost_box','open']:
             with self.subTest(event=event):
                 self.exercise(True,event,'avoid')

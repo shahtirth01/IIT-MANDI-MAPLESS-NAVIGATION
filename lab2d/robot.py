@@ -214,7 +214,7 @@ def main(trial=None):
             if avoid:
                 pose = np.r_[trial.pos,0.]
                 goal = np.array([1.,0.])
-                print('motors',enabled,status,'vx_vy',u[:2].round(3).tolist(),
+                print('motors',enabled,status,planner.escape.mode,'vx_vy',u[:2].round(3).tolist(),
                       'estimated_xy',trial.pos.round(3).tolist(),flush=True)
             else:
                 print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
@@ -244,7 +244,7 @@ def main(trial=None):
             cycle()
         except Exception as e:
             if lane and trial.started is None:
-                if str(e).startswith('stale ') or str(e) in ('box_not_seen','stale_or_skew','scan_interval','scan quality','velocity_topic') or type(e).__name__ in ('LookupException','ConnectivityException','ExtrapolationException'):
+                if str(e).startswith('stale ') or str(e) in ('stale_or_skew','scan_interval','scan quality','velocity_topic') or type(e).__name__ in ('LookupException','ConnectivityException','ExtrapolationException'):
                     wait_again(str(e))
                 else:
                     halt(str(e))
