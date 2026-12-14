@@ -17,3 +17,9 @@ replay_scans.py accepts the three-file ZIP as a positional argument. Without an 
 The diagnostic uses the same GP and NMPC after separating the global gap check. It evaluates the first pure translation only. The unknown angular intervals above 4 degrees are expanded by asin(0.012 / 0.236) for parallax. Any overlap with the leading half of the disk results in hold_unknown. Rear-only gaps are reported separately. Mixed rotation or zero translation returns hold. This is an experimental geometric classification, without a guarantee for curved motion, residual velocity, thin objects or sensor faults. The installed robot.py path retains its previous full-scan veto, raw proximity checks and disabled output default.
 
 A useful next control is a wide matte surface about 1.5–2 m ahead, beyond the test goal. Keep the robot fixed and compare the missing sector with and without that surface.
+
+## Wall test, 30 cm goal
+
+wall_replay.py takes the single JSON array recorded by the lab scanner and writes wall_results.csv. Scan indices start at one. Cold starts and sequential replay use the same 30 stationary frames. A failed quality check is logged without a proposal and resets offline history for the next frame. This does not mimic live restart or release a latched stop.
+
+The baseline rejected 28 scans for angular coverage and two for quality. Frames 10 and 14 supplied 449/502 and 451/502 valid ranges. On the other 28, all gaps above four degrees were behind the proposed translation under the offset-aware directional test. The preview selected the 30 cm target straight ahead, with 4 cm/s initial speed and zero lateral or yaw command in every independent start. The lowest distance to an observed return after subtracting the planning radius over the proposed segment was 40.6 cm. Missing returns are unknown. No motion, timing or braking test was performed.

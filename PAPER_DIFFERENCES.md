@@ -88,3 +88,7 @@ The post-stress fallback in III-B's planar adaptation allows at most 21 cm of tr
 ### Stage 2 stationary MS200 replay (III-B and III-C)
 
 The original controller rejects any return gap above 4 degrees. That prevented all 90 stationary scans from reaching subgoal selection. The new diagnostics separate the planner proposal from coverage screening so that rejected decisions can be studied offline. A directional experiment flags any such gap on the leading half of the translating disk, enlarged for the sensor offset. It neither imputes missing ranges nor authorizes motion. The ROS controller continues to require full coverage. See lab2d/SCAN_REPLAY.md for the scope, measured limitations and missing timing information.
+
+### Wall recording, stationary validation of the III-B coverage diagnostic
+
+The 0.30 m wall replay uses a stationary pose and a centered 16 cm disk. It measures distance to recorded endpoints along the entire proposed center segment. The 30 frames include two quality rejections, which are logged and reset the offline sequence. No physical clearance guarantee follows from a stationary scan. The live guard remains unchanged. See lab2d/SCAN_REPLAY.md.
