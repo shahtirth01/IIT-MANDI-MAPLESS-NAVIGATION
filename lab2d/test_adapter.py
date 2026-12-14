@@ -1,0 +1,82 @@
+"""In-memory exercise of adapter callbacks. No ROS transport or hardware."""
+import sys
+import time
+import unittest
+from types import SimpleNamespace as N
+from unittest.mock import patch, MagicMock
+import numpy as np
+import robot
+
+
+class AdapterTest(unittest.TestCase):
+    def exercise(self, enabled, event):
+        node = MagicMock()
+        bus, published = {}, {}
+        params = {'forward_m':1.}
+        if enabled:
+            params['enable_motors'] = True
+        node.declare_parameter.side_effect = lambda k,d:N(value=params.get(k,d))
+        node.create_subscription.side_effect = lambda _,k,f,q:bus.update({k:f})
+        node.create_service.side_effect = lambda _,k,f:bus.update({k:f})
+        node.create_publisher.side_effect = lambda _,k,q:N(publish=published.setdefault(k,[]).append)
+        node.create_timer.side_effect = lambda dt,f:bus.update(tick=f)
+        node.count_publishers.return_value = node.count_subscribers.return_value = 1
+        node.get_clock().now.return_value.nanoseconds = 10**9
+        q = N(x=0.,y=0.,z=0.,w=1.)
+        tf = N(transform=N(rotation=q,translation=N(x=0.,y=0.)))
+        h = N(stamp=N(sec=1,nanosec=0),frame_id='base_link')
+        scan = N(header=h,ranges=np.ones(504),angle_min=0.,
+                 angle_increment=2*np.pi/504,range_min=.05,range_max=12.)
+        odom = N(header=N(stamp=h.stamp,frame_id='odom'),child_frame_id='base_link',
+                 pose=N(pose=N(position=N(x=0.,y=0.),orientation=q)))
+        ros = MagicMock()
+        ros.create_node.return_value = node
+        ros.ok.return_value = True
+        mods = {k:MagicMock() for k in ['rclpy.qos','rclpy.time','rclpy.signals',
+                'tf2_ros','nav_msgs.msg','sensor_msgs.msg','geometry_msgs.msg',
+                'std_msgs.msg','std_srvs.srv']}
+        mods['rclpy'] = ros
+        mods['tf2_ros'].Buffer.return_value.lookup_transform.return_value = tf
+        mods['geometry_msgs.msg'].Twist = lambda:N(linear=N(),angular=N())
+        mods['std_msgs.msg'].String = N
+
+        def spin(*args,**kwargs):
+            bus['/scan_raw'](scan)
+            bus['/odom'](odom)
+            bus['/imu'](N(header=h))
+            bus['tick']()
+            self.assertTrue(published['/lab/decision'])
+            if enabled:
+                out = published['/cmd_vel']
+                self.assertGreater(out[-1].linear.x,0)
+                if event=='stop':
+                    bus['/lab/stop'](None,N())
+                elif event=='watchdog':
+                    time.sleep(.3)
+                elif event=='stale':
+                    node.get_clock().now.return_value.nanoseconds += 300000000
+                elif event=='conflict':
+                    node.count_publishers.return_value = 2
+                else:
+                    bus['/lab/estop'](N(data=True))
+                bus['tick']()
+                self.assertEqual(out[-1].linear.x,0)
+                h.stamp.nanosec = 1
+                bus['tick']()
+                self.assertEqual(out[-1].linear.x,0)
+            else:
+                self.assertNotIn('/cmd_vel',published)
+            raise KeyboardInterrupt
+
+        ros.spin_once.side_effect = spin
+        with patch.dict(sys.modules,mods), patch('signal.signal'):
+            robot.main()
+        node.destroy_node.assert_called_once()
+
+    def test_default_dry(self):
+        self.exercise(False,None)
+
+    def test_latched(self):
+        for event in ['stop','estop','watchdog','stale','conflict']:
+            with self.subTest(event=event):
+                self.exercise(True,event)

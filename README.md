@@ -1,11 +1,18 @@
 # IIT-MANDI-MAPLESS-NAVIGATION
 
+## Stage 2 · MentorPi flat-floor simulation
+
+[Stage 2 results and limitations](lab2d/README.md) · [Video](lab2d/results/demo.mp4) · [Benchmark](lab2d/results/summary.csv) · [ROS adapter](lab2d/robot.py)
+
+The current experiment uses only planar laser returns and odometry for navigation. The ROS adapter also checks IMU freshness. Motors default off. Physical validation is pending.
+
 ## Where to start
 
 | Branch | Purpose |
 |---|---|
+| `simulation/mentorpi-2d-lab` | Stage 2 planar simulation and ROS 2 adapter |
 | `main` | Original miniature simulation and historical benchmarks |
-| `simulation/mentorpi-3d-lidar` | Active Stage 1 work. MentorPi footprint, simulated 360° 3D LiDAR and paper controller |
+| `simulation/mentorpi-3d-lidar` | Paused Stage 1 work. MentorPi footprint, simulated 360° 3D LiDAR and paper controller |
 | `simulation/guarded-short-strides` | Earlier recovery and shorter-stride experiments |
 | `simulation/mentorpi-adaptive-kl` | Earlier adaptive-threshold study using different sensors |
 | `mentorpi/planner-profile` | Previous vehicle profile, lab diagnostics and camera replay |
