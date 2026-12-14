@@ -92,3 +92,5 @@ The original controller rejects any return gap above 4 degrees. That prevented a
 ### Wall recording, stationary validation of the III-B coverage diagnostic
 
 The 0.30 m wall replay uses a stationary pose and a centered 16 cm disk. It measures distance to recorded endpoints along the entire proposed center segment. The 30 frames include two quality rejections, which are logged and reset the offline sequence. No physical clearance guarantee follows from a stationary scan. The live guard remains unchanged. See lab2d/SCAN_REPLAY.md.
+
+The stationary readiness monitor adds an experimental three-scan confirmation rule for III-B/III-C diagnostic proposals after any interruption. No command is transmitted and the ROS actuator latch is unchanged. See lab2d/SCAN_REPLAY.md for four stationary recordings and the remaining need for live timing validation.
