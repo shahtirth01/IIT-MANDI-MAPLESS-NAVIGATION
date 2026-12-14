@@ -84,3 +84,7 @@ This branch retains the historical simulator unchanged. The planar controller is
 | IV, evaluation | Static ray-cast rooms and seeded slip with independent disk clearance auditing, plus separate noisy sensor runs. | See lab2d/README.md and results. Real braking, timestamp alignment, scan coverage and Pi execution deadlines remain unverified. |
 
 The post-stress fallback in III-B's planar adaptation allows at most 21 cm of travel with a fixed 25 cm center radius when the growing reserve rules out all candidates. See the two goal tolerance misses and initial entrance failures in the Stage 2 report.
+
+### Stage 2 stationary MS200 replay (III-B and III-C)
+
+The original controller rejects any return gap above 4 degrees. That prevented all 90 stationary scans from reaching subgoal selection. The new diagnostics separate the planner proposal from coverage screening so that rejected decisions can be studied offline. A directional experiment flags any such gap on the leading half of the translating disk, enlarged for the sensor offset. It neither imputes missing ranges nor authorizes motion. The ROS controller continues to require full coverage. See lab2d/SCAN_REPLAY.md for the scope, measured limitations and missing timing information.

@@ -168,6 +168,10 @@ class Planner:
         a = np.sort(np.arctan2(hits[:,1],hits[:,0]))
         if np.diff(np.r_[a,a[0]+2*np.pi]).max()>np.deg2rad(4):
             return self.stop('coverage')
+        return self._propose(pose,goal,hits,yaw_ref)
+
+    def _propose(self,pose,goal,hits,yaw_ref):
+        """Internal proposal only. Actuator callers must use step for coverage checks."""
         ranges = norm(hits,axis=1)
         if ranges.min()<LIMIT:
             return self.stop('proximity')
