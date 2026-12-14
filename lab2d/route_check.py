@@ -8,18 +8,50 @@ from collections import Counter
 from types import SimpleNamespace
 import numpy as np
 from corridor import CorridorPlanner
-from planner import ZERO
-from replay_scans import OFFSET, TF, POSE
+from planner import ZERO, LIMIT, norm
+from replay_scans import OFFSET, TF, POSE, gaps
 from robot import stamp, interlock, matrix, cloud
 
 
-def preview(scan, distance, transform=TF, velocity=None):
+# Provisional diagnostic deadband. Never applied to actual commands or moving robots.
+STILL_YAW = 1e-4
+
+
+def stationary_twist(raw):
+    if raw is None:
+        return None
+    v = np.asarray(raw,dtype=float).copy()
+    if v.shape!=(3,) or not np.isfinite(v).all():
+        raise ValueError('invalid_twist')
+    if v[0]==0. and v[1]==0. and abs(v[2])<=STILL_YAW:
+        v[2] = 0.
+    return v
+
+
+def preview(scan, distance, transform=TF, velocity=None, details=None):
     try:
         hits = cloud(scan,transform)
+        measured = stationary_twist(velocity)
     except ValueError as exc:
         return ZERO, str(exc)
+    mid,width = gaps(hits,OFFSET)
+    if details is not None and measured is not None:
+        details['would_block_raw'] = bool(len(mid) and abs(velocity[2])>1e-8
+                                          and measured[2]==0.)
+        if len(mid):
+            # Upper bound across the local straight preview, not an obstacle estimate.
+            angle = np.abs(np.arctan2(np.sin(mid),np.cos(mid)))
+            mask = angle<=np.pi/2+width/2+np.arcsin((norm(OFFSET)+.002)/LIMIT)+np.deg2rad(5)
+            if mask.any():
+                j = np.argmax(width*mask)
+                radius = min(distance,1.1)+LIMIT+norm(OFFSET)
+                details['gap'] = [round(float(np.degrees(mid[j])%360+180)%360-180,2),
+                                  round(float(np.degrees(width[j])),2),
+                                  round(float(200*radius*np.sin(min(width[j],np.pi)/2)),1)]
+    if measured is not None and np.any(measured!=0.):
+        return ZERO,'motion_detected'
     # Each frame is a new launch. There is no motion feedback in a stationary test.
-    return CorridorPlanner().step(POSE,np.array([distance,0.]),hits,measured=velocity)
+    return CorridorPlanner().step(POSE,np.array([distance,0.]),hits,measured=measured)
 
 
 def replay(archive,wall,out):
@@ -65,6 +97,10 @@ def live(distance):
     elapsed = []
     skew = []
     first = None
+    yaw_rates = []
+    linear_speeds = []
+    recovered = 0
+    worst = None
     deadline = time.monotonic()+15
     try:
         while time.monotonic()<deadline and sum(counts.values())<60:
@@ -99,10 +135,20 @@ def live(distance):
                     twist = odom.twist.twist
                     velocity = np.array([twist.linear.x,twist.linear.y,twist.angular.z])
                     started = time.monotonic()
-                    u,state = preview(scan,distance,tr,velocity)
+                    details = {}
+                    u,state = preview(scan,distance,tr,velocity,details)
+                    if np.isfinite(velocity).all():
+                        yaw_rates.append(abs(float(velocity[2])))
+                        linear_speeds.append(float(norm(velocity[:2])))
+                    if state=='leading_gap' and 'gap' in details:
+                        gap = details['gap']
+                        if worst is None or gap[1]>worst[1]:
+                            worst = gap
                     elapsed.append((time.monotonic()-started)*1000)
                     if check(u)!='ok':
                         state='late_or_invalid'
+                    if state=='tracking' and details.get('would_block_raw'):
+                        recovered += 1
                     if state=='tracking' and first is None:
                         first = u.round(4).tolist()
                 except Exception as exc:
@@ -111,6 +157,10 @@ def live(distance):
             streak = streak+1 if state=='tracking' else 0
             longest = max(streak,longest)
         print(json.dumps(dict(stationary_only=True,goal_m=distance,frames=sum(counts.values()),
+                              version=2,yaw_deadband_recoveries=recovered,
+                              max_abs_yaw_rad_s=max(yaw_rates,default=None),
+                              max_linear_mps=max(linear_speeds,default=None),
+                              worst_front_gap_deg_width_deg_span_bound_cm=worst,
                               topics=list(latest),counts=dict(counts),longest_tracking=longest,
                               first_candidate=first,max_skew_ms=round(max(skew),1) if skew else None,
                               p95_compute_ms=round(float(np.percentile(elapsed,95)),2) if elapsed else None)))
