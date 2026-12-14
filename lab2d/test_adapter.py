@@ -65,11 +65,32 @@ class AdapterTest(unittest.TestCase):
                     h.stamp.nanosec += 100000000
                     node.get_clock().now.return_value.nanoseconds += 100000000
             bus['tick']()
+            if trial=='lane' and enabled:
+                self.assertFalse(published.get('/cmd_vel'))
+                def advance():
+                    h.stamp.nanosec += 100000000
+                    node.get_clock().now.return_value.nanoseconds += 100000000
+                    for key,msg in [('/scan_raw',scan),('/odom_raw',odom),('/imu',imu)]:
+                        bus[key](msg)
+                    bus['tick']()
+                if event=='gap':
+                    scan.ranges[-15:-2] = np.inf
+                    with patch('start_gate.read_line',return_value='START'):
+                        advance()
+                    scan.ranges[-15:-10] = 1.
+                    for _ in range(3):
+                        advance()
+                    self.assertFalse(published.get('/cmd_vel'))
+                with patch('start_gate.read_line',return_value='START'):
+                    advance()
             self.assertTrue(published['/lab/decision'])
             if enabled:
                 out = published['/cmd_vel']
                 self.assertGreater(out[-1].linear.x,0)
-                if event=='stop':
+                if event=='gap':
+                    scan.ranges[-15:-2] = np.inf
+                    advance()
+                elif event=='stop':
                     bus['/lab/stop'](None,N())
                 elif event=='watchdog':
                     node.get_clock().now.return_value.nanoseconds += 300000000
@@ -91,7 +112,7 @@ class AdapterTest(unittest.TestCase):
             raise KeyboardInterrupt
 
         ros.spin_once.side_effect = spin
-        with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock):
+        with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock), patch('straight.time',clock), patch('start_gate.read_line',return_value=None):
             from straight import Trial
             if trial=='lane':
                 from straight import supervised_lane
@@ -116,6 +137,7 @@ class AdapterTest(unittest.TestCase):
 
     def test_lane(self):
         self.exercise(False,None,'lane')
+        self.exercise(True,'gap','lane')
         for event in ['stop','estop','watchdog','stale','conflict']:
             with self.subTest(event=event):
                 self.exercise(True,event,'lane')

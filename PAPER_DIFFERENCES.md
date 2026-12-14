@@ -153,3 +153,9 @@ The 7 degree straight trial now has a six-second maximum from its first tracking
 ### Ten-second supervised lane budget
 
 The 7 degree lane trial now allows up to 10 s from the first tracking proposal, with an independent 10 s startup window. The final console line reports the latched reason and elapsed wall time since that proposal, including shutdown processing. This is a commissioning change outside the paper. The 0.30 m target, 0.035 m goal tolerance, speed cap and earlier stop checks remain unchanged. The ordinary straight trial remains at 4 s. Verified the packaged configuration and source without running a simulation or hardware. Command-integrated odometry cannot confirm wheel travel.
+
+### Explicit operator start for the supervised lane
+
+MentorPiReady.pyz uses straight:supervised_lane. The motor-enabled trial waits up to 60 s for three consecutive accepted scans and a local START line typed in the foreground terminal while READY. A fresh accepted scan must confirm within 180 ms. A coverage or transient timing rejection resets the streak and cancels the request. A detected corridor obstacle still aborts a powered trial. Motion faults latch and cannot automatically resume. A leading gap prints its center and width in degrees. The 10 s run budget starts at the first tracking proposal. Dry mode has no velocity publisher. No paper algorithm or clearance thresholds changed.
+
+Tested the local terminal reader with a pseudo-terminal and five gate/adapter unit tests, including callback-level stop and readiness revocation checks. The test initially used inconsistent mock clocks and was corrected to use the same time in both modules. No hardware run or physical stop verification.

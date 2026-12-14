@@ -70,6 +70,11 @@ def main(trial=None):
     enabled = param('enable_motors',False)
     if trial is not None and enabled and not param('confirm_straight_trial',False):
         raise ValueError('second confirmation required')
+    lane = trial is not None and trial.clear_lane
+    if lane and enabled:
+        from start_gate import StartGate
+        trial.gate = StartGate()
+        print('WAIT | checking scans, no automatic start',flush=True)
     odom_topic = '/odom_raw' if trial is not None else '/odom'
     offset = np.array([param('forward_m',0.),param('left_m',0.)])
     base = param('base_frame','base_link')
@@ -124,6 +129,16 @@ def main(trial=None):
         node.create_subscription(kind,key,
             lambda msg,k=key: data.update({k:(msg,time.monotonic())}),qos)
 
+    def wait_again(reason):
+        if trial.gate is not None and trial.gate.ready_at is not None:
+            print("WAIT | readiness revoked",reason,flush=True)
+        nonlocal goal, planner
+        if trial.good or trial.origin is not None:
+            trial.reset()
+            planner = trial.planner
+            goal = None
+        node.get_logger().warn('WAIT | '+reason,throttle_duration_sec=1.)
+
     def cycle():
         nonlocal goal, yaw0, deadline, last_scan, frames
         if latched is not None or len(data)!=3:
@@ -167,7 +182,12 @@ def main(trial=None):
             u,status = planner.step(pose,goal,hits,yaw0)
         else:
             u,status = trial.step(pose,hits,odom,imu,trans.transform,stamps[0])
-            if status=='confirming':
+            if lane and trial.started is None:
+                check(ZERO)
+                if status in ('leading_gap','motion_coverage','previous_coverage'):
+                    wait_again(status)
+                    return
+            if status in ('confirming','ready'):
                 return
             print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
                   'raw_remaining_m',round(float(norm(goal-pose[:2])),3),flush=True)
@@ -191,9 +211,16 @@ def main(trial=None):
 
     def tick():
         try:
+            if lane and enabled and trial.started is None:
+                trial.gate.poll(time.monotonic())
             cycle()
         except Exception as e:
-            if trial is not None and trial.started is None and not (enabled and
+            if lane and trial.started is None:
+                if str(e) in ('stale_or_skew','scan_interval','scan quality','velocity_topic') or type(e).__name__ in ('LookupException','ConnectivityException','ExtrapolationException'):
+                    wait_again(str(e))
+                else:
+                    halt(str(e))
+            elif trial is not None and trial.started is None and not (enabled and
                     (trial.good or str(e) in ('corridor_obstacle','unexpected_motion','unexpected_pose','not_straight'))):
                 trial.reset()
                 node.get_logger().warn(str(e),throttle_duration_sec=2.)
@@ -209,7 +236,7 @@ def main(trial=None):
         while rclpy.ok():
             rclpy.spin_once(node,timeout_sec=.05)
             if trial is not None:
-                if trial.started is None and time.monotonic()-trial.created>10.:
+                if trial.started is None and time.monotonic()-trial.created>(60. if lane else 10.):
                     halt('startup_timeout')
                 if latched is not None:
                     for _ in range(3):

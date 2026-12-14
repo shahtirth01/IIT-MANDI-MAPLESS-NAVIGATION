@@ -16,6 +16,7 @@ class ClearLanePlanner(CorridorPlanner):
 
 class Trial:
     def __init__(self, *, clear_lane=False):
+        self.gate = None
         self.clear_lane = clear_lane
         self.timeout_s = 10.0 if clear_lane else 4.0
         self.reset()
@@ -23,6 +24,8 @@ class Trial:
         self.started = None
 
     def reset(self):
+        if self.gate is not None:
+            self.gate.clear()
         self.good = 0
         self.last = None
         self.origin = None
@@ -57,7 +60,12 @@ class Trial:
         if np.hypot(hits[:,0]-closest,hits[:,1]).min()<.27:
             raise ValueError('corridor_obstacle')
         goal = self.origin[:2]+rotation(self.origin[2])@np.array([.30,0.])
-        u,status = self.planner.step(pose,goal,hits,self.origin[2],measured=v)
+        details = {}
+        u,status = self.planner.step(pose,goal,hits,self.origin[2],measured=v,diagnostics=details)
+        if 'blocking' in details:
+            b = details['blocking']
+            print('BLOCKED | center_deg',b['center_deg'],'width_deg',b['width_deg'],
+                  'proposal_deg',b['bearing_deg'],flush=True)
         if status!='tracking':
             return ZERO,status
         if u[0]<=0 or np.max(np.abs(u[1:]))>1e-7:
@@ -67,6 +75,11 @@ class Trial:
             self.planner.stop('confirming')
             return ZERO,'confirming'
         if self.started is None:
+            if self.gate is not None and not self.gate.confirm(time.monotonic()):
+                # Waiting at rest is not movement or lack of progress.
+                self.planner.stop('ready')
+                self.planner.idle = 0
+                return ZERO,'ready'
             self.started = now
         return np.array([u[0],0.,0.]),status
 
