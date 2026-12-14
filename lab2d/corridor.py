@@ -25,6 +25,8 @@ def covered(mid, widths, velocity):
 
 class CorridorPlanner(Planner):
     """Every proposal, including stored controls, is checked before release."""
+    enforce_angular_coverage = True
+
     def coverage_gaps(self,hits):
         return gaps(hits,OFFSET)
 
@@ -34,10 +36,11 @@ class CorridorPlanner(Planner):
             return self.stop('invalid')
         if norm(hits,axis=1).min()<LIMIT:
             return self.stop('proximity')
-        mid,widths = self.coverage_gaps(hits)
+        if self.enforce_angular_coverage:
+            mid,widths = self.coverage_gaps(hits)
         if measured is not None and not np.isfinite(measured).all():
             return self.stop('invalid_twist')
-        if len(mid):
+        if self.enforce_angular_coverage and len(mid):
             if not covered(mid,widths,self.last):
                 return self.stop('previous_coverage')
             if measured is not None and not covered(mid,widths,measured):
@@ -48,6 +51,8 @@ class CorridorPlanner(Planner):
         if state=='tracking':
             if cmd[0]<-1e-8:
                 return self.stop('reverse_disabled')
+            if not self.enforce_angular_coverage:
+                return cmd,state
             blocked = blocking_gaps(mid,widths,cmd)
             if blocked.any():
                 if diagnostics is not None:

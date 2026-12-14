@@ -23,13 +23,15 @@ class Trial:
         self.created = time.monotonic()
         self.started = None
 
+    lane_planner = ClearLanePlanner
+
     def reset(self):
         if self.gate is not None:
             self.gate.clear()
         self.good = 0
         self.last = None
         self.origin = None
-        self.planner = ClearLanePlanner() if self.clear_lane else CorridorPlanner()
+        self.planner = self.lane_planner() if self.clear_lane else CorridorPlanner()
 
     def step(self, pose, hits, odom, imu, transform, stamp):
         now = time.monotonic()
@@ -91,3 +93,21 @@ def main():
 def supervised_lane():
     print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap | 10 s timeout',flush=True)
     adapter(trial=Trial(clear_lane=True))
+
+
+class EmptyLanePlanner(CorridorPlanner):
+    """Operator-inspected straight lane only. Unknown sectors are unverified."""
+    enforce_angular_coverage = False
+
+
+class EmptyLaneTrial(Trial):
+    lane_planner = EmptyLanePlanner
+
+    def __init__(self):
+        super().__init__(clear_lane=True)
+
+
+def empty_lane():
+    print('EMPTY LANE ONLY | angular gap check OFF | inspect entire lane before START',
+          flush=True)
+    adapter(trial=EmptyLaneTrial())

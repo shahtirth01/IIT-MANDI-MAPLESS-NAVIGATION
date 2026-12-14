@@ -141,7 +141,12 @@ def main(trial=None):
 
     def cycle():
         nonlocal goal, yaw0, deadline, last_scan, frames
-        if latched is not None or len(data)!=3:
+        if latched is not None:
+            return
+        if len(data)!=3:
+            if lane:
+                missing = [k for k in ('/scan_raw',odom_topic,'/imu') if k not in data]
+                node.get_logger().warn('WAIT | missing '+','.join(missing),throttle_duration_sec=2.)
             return
         pairs = [data[k] for k in ('/scan_raw',odom_topic,'/imu')]
         scan,odom,imu = msgs = [v[0] for v in pairs]

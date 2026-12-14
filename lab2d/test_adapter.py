@@ -30,6 +30,8 @@ class AdapterTest(unittest.TestCase):
         odom = N(header=N(stamp=h.stamp,frame_id='odom'),child_frame_id='base_link',
                  pose=N(pose=N(position=N(x=0.,y=0.),orientation=q)))
         imu = N(header=N(stamp=h.stamp,frame_id='imu_link'),angular_velocity=N(z=0.))
+        if trial=='empty':
+            scan.ranges[-16:-2] = np.inf
         if trial=='lane':
             scan.ranges[-10:-2] = np.inf
         if trial:
@@ -65,7 +67,7 @@ class AdapterTest(unittest.TestCase):
                     h.stamp.nanosec += 100000000
                     node.get_clock().now.return_value.nanoseconds += 100000000
             bus['tick']()
-            if trial=='lane' and enabled:
+            if trial in ('lane','empty') and enabled:
                 self.assertFalse(published.get('/cmd_vel'))
                 def advance():
                     h.stamp.nanosec += 100000000
@@ -89,6 +91,12 @@ class AdapterTest(unittest.TestCase):
                 self.assertGreater(out[-1].linear.x,0)
                 if event=='gap':
                     scan.ranges[-15:-2] = np.inf
+                    advance()
+                elif event in ('obstacle','quality'):
+                    if event=='obstacle':
+                        scan.ranges[0] = .48
+                    else:
+                        scan.ranges[:80] = np.inf
                     advance()
                 elif event=='stop':
                     bus['/lab/stop'](None,N())
@@ -114,7 +122,10 @@ class AdapterTest(unittest.TestCase):
         ros.spin_once.side_effect = spin
         with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock), patch('straight.time',clock), patch('start_gate.read_line',return_value=None):
             from straight import Trial
-            if trial=='lane':
+            if trial=='empty':
+                from straight import empty_lane
+                empty_lane()
+            elif trial=='lane':
                 from straight import supervised_lane
                 supervised_lane()
             else:
@@ -141,3 +152,9 @@ class AdapterTest(unittest.TestCase):
         for event in ['stop','estop','watchdog','stale','conflict']:
             with self.subTest(event=event):
                 self.exercise(True,event,'lane')
+
+    def test_empty_lane(self):
+        self.exercise(False,None,'empty')
+        for event in ['stop','estop','watchdog','stale','conflict','obstacle','quality']:
+            with self.subTest(event=event):
+                self.exercise(True,event,'empty')
