@@ -99,4 +99,4 @@ class ClearLane(Straight):
 
     def test_trial_limits(self):
         self.assertEqual(Trial().timeout_s,4.)
-        self.assertEqual(Trial(clear_lane=True).timeout_s,6.)
+        self.assertEqual(Trial(clear_lane=True).timeout_s,10.)

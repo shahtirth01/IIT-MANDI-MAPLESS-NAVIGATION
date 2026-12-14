@@ -17,7 +17,7 @@ class ClearLanePlanner(CorridorPlanner):
 class Trial:
     def __init__(self, *, clear_lane=False):
         self.clear_lane = clear_lane
-        self.timeout_s = 6.0 if clear_lane else 4.0
+        self.timeout_s = 10.0 if clear_lane else 4.0
         self.reset()
         self.created = time.monotonic()
         self.started = None
@@ -76,5 +76,5 @@ def main():
 
 
 def supervised_lane():
-    print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap | 6 s timeout',flush=True)
+    print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap | 10 s timeout',flush=True)
     adapter(trial=Trial(clear_lane=True))

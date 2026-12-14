@@ -223,6 +223,10 @@ def main(trial=None):
         worker.join()
         if rclpy.ok():
             halt('shutdown')
+            if trial is not None:
+                elapsed = 0. if trial.started is None else time.monotonic()-trial.started
+                print('STOP reason=',latched,'tracking_started=',trial.started is not None,
+                      'seconds_since_first_proposal=',round(elapsed,2),flush=True)
             node.destroy_node()
             rclpy.shutdown()
 

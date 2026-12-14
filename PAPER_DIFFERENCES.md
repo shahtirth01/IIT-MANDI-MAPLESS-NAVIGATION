@@ -149,3 +149,7 @@ The 6.44 degree synthetic case passed, a 7.01 degree gap during motion stopped, 
 ### Supervised lane time budget
 
 The 7 degree straight trial now has a six-second maximum from its first tracking proposal. Both the control callback and watchdog use Trial.timeout_s. The ordinary straight trial retains four seconds. This commissioning limit is outside the paper's methodology. The target, early stops and speed limits are unchanged. A longer budget does not correct open-loop odometry or guarantee distance. Package and configuration verified without running a simulation or moving hardware.
+
+### Ten-second supervised lane budget
+
+The 7 degree lane trial now allows up to 10 s from the first tracking proposal, with an independent 10 s startup window. The final console line reports the latched reason and elapsed wall time since that proposal, including shutdown processing. This is a commissioning change outside the paper. The 0.30 m target, 0.035 m goal tolerance, speed cap and earlier stop checks remain unchanged. The ordinary straight trial remains at 4 s. Verified the packaged configuration and source without running a simulation or hardware. Command-integrated odometry cannot confirm wheel travel.
