@@ -1,6 +1,8 @@
 # MentorPi on a flat laboratory floor
 
-**Simulation evidence only.** The same planner runs in the synthetic plant and the ROS adapter. Motor output defaults off. The recorded runs use no prebuilt map, Nav2, SLAM, depth data or IMU fusion.
+[7–10 m simulations, recovery tests and hardware limitations](LONG_RUNS.md) · [Long-route video](long_results/routes.mp4)
+
+**Simulation evidence only.** The original short-course simulation and ROS adapter share a planner. The new long-course and recovery versions are experimental. Motor output defaults off. The recorded runs use no prebuilt map, Nav2, SLAM, depth data or IMU fusion.
 
 [Four simultaneous runs · MP4](results/demo.mp4) · [All outcomes](results/summary.csv) · [Per-tick traces](results/traces.zip) · [Development failures](results/development_history.csv) · [Separate sensor stress test](results/stress.csv)
 

@@ -1,0 +1,13 @@
+iteration,trial,last_state,min_disk_gap_m,ticks
+1,fsm-pair-7-7-rear.csv,goal,0.12121994965830357,723
+1,fsm-pocket-7-7-blind.csv,retreat_unobserved,0.18830056371649556,145
+1,fsm-pocket-7-7-full.csv,recovery_exhausted,0.18830056371649556,455
+1,fsm-triple-7-7-slip.csv,buffer_proximity,0.09584269637217482,175
+1,fsm-wall-7-7-full.csv,recovery_exhausted,0.1166047903546184,847
+1,fsm-weave-7-7-full.csv,goal,0.09949187991658248,753
+2,fsm-pair-7-7-rear.csv,goal,0.12121994965830357,723
+2,fsm-pocket-7-7-blind.csv,retreat_unobserved,0.18830056371649556,145
+2,fsm-pocket-7-7-full.csv,goal,0.15357572922754698,1101
+2,fsm-triple-7-7-slip.csv,buffer_proximity,0.09584269637217482,175
+2,fsm-wall-7-7-full.csv,goal,0.11018308890588246,1335
+2,fsm-weave-7-7-full.csv,goal,0.09949187991658248,753

@@ -65,7 +65,7 @@ class AVSGP:
         return True
 
 
-def subgoal(tree, gp, goal, previous):
+def subgoal(tree, gp, goal, previous, penalty=None, reserve=.262):
     distance = norm(goal)
     forward = goal/distance
     # Angular segments after footprint erosion. Every surviving sample represents
@@ -84,15 +84,15 @@ def subgoal(tree, gp, goal, previous):
     proj = rays @ cloud.T
     # Radius expands along the ray, so a close start can escape without
     # relaxing the full footprint requirement farther along the segment.
-    base = max(.239, min(.262, np.sqrt(radial.min())-.001))
+    base = max(.239, min(reserve, np.sqrt(radial.min())-.001))
     slope = .17
-    ramp = ( .262-base)/slope
+    ramp = (reserve-base)/slope
     z = np.minimum(lengths[:,None,None],ramp)
     t = np.clip((proj+base*slope)/(1-slope*slope),0,z)
     ramp_ok = (radial+t*(t-2*proj)-(base+t*slope)**2).min(axis=2)>=-1e-10
     t = np.clip(proj,z,lengths[:,None,None])
     clearance = np.sqrt(np.maximum(0.,(radial+t*(t-2*proj)).min(axis=2)))
-    ok = ramp_ok & ((lengths[:,None]<=ramp) | (clearance>=.262))
+    ok = ramp_ok & ((lengths[:,None]<=ramp) | (clearance>=reserve))
     if distance <= 1.1 and ok[0,len(angle)//2]:
         return goal
     # Reserve short alignment steps for constricted entrances.
@@ -114,33 +114,45 @@ def subgoal(tree, gp, goal, previous):
             + .32*risk + .13*np.sqrt(var))
     if previous is not None:
         cost += .18*norm(ends-previous,axis=2)
+    if penalty is not None:
+        cost += penalty(ends)
     return ends[ok][np.argmin(cost[ok])]
 
 
-def shoot(tree, target, last, yaw_error):
+def shoot(tree, target, last, yaw_error, cautious=False, retreat=False, robust=False):
     """Finite shooting NMPC with rate-limited controls and yaw stabilization."""
     directions = unit(np.arctan2(*target[::-1])+np.deg2rad(
         [0, -8, 8, -22, 22, -45, 45, -80, 80]))
     speeds = min(SPEED, norm(target)*1.35)*np.array([1., .55])
     xy = (speeds[:,None,None]*directions).reshape(-1,2)
     xy = np.vstack((xy, [0.,0.]))
+    if cautious:
+        # Scale both components together to retain the planned translation bearing.
+        xy /= np.maximum(1.,np.abs(xy[:,1:2])/.055)
+        xy[:,0] = np.maximum(-.045 if retreat else 0.,xy[:,0])
     refs = np.column_stack((np.tile(xy,(2,1)),
                             np.repeat([np.clip(yaw_error,-.15,.15),0.],len(xy))))
     delta = refs-last
     steps = np.arange(1,16)[None,:,None]
     du = np.maximum(norm(delta[:,:2],axis=1)/RATE, abs(delta[:,2])/.06)
+    if cautious:
+        du = np.maximum(du,abs(delta[:,1])/.014)
     u = last + delta[:,None,:]*np.minimum(1.,steps/np.maximum(1.,du[:,None,None]))
     yaw = DT*np.cumsum(u[:,:,2],axis=1)
     a = yaw-DT*u[:,:,2]
     vel = unit(a)*u[:,:,:1]+unit(a+np.pi/2)*u[:,:,1:2]
     pos = DT*np.cumsum(vel,axis=1)
     d = tree.query(pos)[0]
+    if robust:
+        # Robust shooting: require clearance in a second rollout with 30% lateral loss.
+        weak = pos - .30*DT*np.cumsum(unit(a+np.pi/2)*u[:,:,1:2],axis=1)
+        d = np.minimum(d,tree.query(weak)[0])
     error = np.sum((pos-target)**2,axis=2)
     change = np.diff(u,axis=1,prepend=np.broadcast_to(last,u[:,:1].shape))
     cost = (3*error + 2*(yaw-yaw_error)**2 + .12*np.sum(u*u,axis=2)
             + 1.2*np.sum(change**2,axis=2)
             + .002*(.08/np.maximum(.04,d-RADIUS))**2).sum(axis=1)+9*error[:,-1]
-    cost[d.min(axis=1)<LIMIT] = np.inf
+    cost[d.min(axis=1)<(LIMIT+.010 if robust else LIMIT)] = np.inf
     return u[cost.argmin()] if np.isfinite(cost).any() else None
 
 

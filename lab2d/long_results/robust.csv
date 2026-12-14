@@ -1,0 +1,7 @@
+layout,goal_m,seed,profile,result,min_gap_m,error_m,path_m,ticks,pauses,updates,solves,reused,p95_ms
+triple,7,7,slip,goal,0.14478,0.03205,7.1074,728,0,465,727,0,104.03
+triple,7,163,slip,goal,0.13003,0.03011,7.1475,735,0,468,734,0,122.76
+triple,7,449,slip,goal,0.14791,0.03129,7.1395,733,0,490,732,0,140.67
+pocket,7,163,full,goal,0.15118,0.03178,9.3044,1100,2,522,1097,0,86.08
+weave,10,163,full,goal,0.1555,0.03123,10.3875,1048,0,266,1047,0,53.91
+triple,10,163,rear,goal,0.12115,0.03146,10.3476,1050,0,468,1049,0,103.13

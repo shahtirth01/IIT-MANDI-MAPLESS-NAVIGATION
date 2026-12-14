@@ -94,3 +94,10 @@ The original controller rejects any return gap above 4 degrees. That prevented a
 The 0.30 m wall replay uses a stationary pose and a centered 16 cm disk. It measures distance to recorded endpoints along the entire proposed center segment. The 30 frames include two quality rejections, which are logged and reset the offline sequence. No physical clearance guarantee follows from a stationary scan. The live guard remains unchanged. See lab2d/SCAN_REPLAY.md.
 
 The stationary readiness monitor adds an experimental three-scan confirmation rule for III-B/III-C diagnostic proposals after any interruption. No command is transmitted and the ROS actuator latch is unchanged. See lab2d/SCAN_REPLAY.md for four stationary recordings and the remaining need for live timing validation.
+
+### Long laboratory runs and recovery experiments
+
+- III-A and III-B. The long-run directional experiment checks unknown sectors against proposed and recent translations every scan, including cached commands. It never labels a no-return sector free. See LONG_RUNS.md for held starts in the recorded data. The strict main ROS adapter remains unchanged.
+- III-B. The experimental recovery FSM retains recent odometry-transformed occupied endpoints, a chosen avoidance side, hit distance, failed subgoals and traversed breadcrumbs. This extends the paper's switching cost to handle local minima. It remains simulation-only. Four frames span 0.3 s in the simulator. Empty sectors cannot be cleared by history.
+- III-C. Optional cautious shooting bounds lateral speed to 0.055 m/s and lateral changes to 0.014 m/s per 0.1 s. A second variant checks a rollout with 30% lateral loss as well as nominal motion and increases the approach reserve. No invariant terminal set or safety proof is claimed. Historical defaults are preserved.
+- IV. See LONG_RUNS.md and long_results for the 7–10 m benchmark, slip sensitivity and failure cases. Synthetic scan gaps and odometry errors are controlled assumptions. Hardware timing and braking remain open.

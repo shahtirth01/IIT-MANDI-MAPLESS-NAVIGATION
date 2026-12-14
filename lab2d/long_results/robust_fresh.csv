@@ -1,0 +1,7 @@
+layout,goal_m,seed,profile,result,min_gap_m,error_m,path_m,ticks,pauses,updates,solves,reused,p95_ms
+pocket,7,449,blind,retreat_unobserved,0.19323,5.62759,1.3725,139,0,109,138,0,146.11
+pocket,7,449,full,goal,0.15341,0.03217,9.3112,1100,2,531,1097,0,82.61
+wall,7,449,full,goal,0.11973,0.03086,7.3907,764,0,119,763,0,65.55
+pair,7,449,rear,goal,0.15941,0.03228,7.1355,722,0,304,721,0,94.75
+pair,7,449,forward,previous_coverage,0.74,6.50787,0.4922,51,0,4,50,0,32.93
+pair,7,449,loss,scan_quality,0.74,6.50787,0.4922,51,0,4,50,0,42.4
