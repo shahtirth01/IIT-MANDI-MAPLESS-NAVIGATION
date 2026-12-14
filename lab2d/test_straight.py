@@ -37,7 +37,7 @@ class Straight(unittest.TestCase):
     def test_stall(self):
         for i in range(4):
             self.frame(i)
-        with patch('straight.time.monotonic',return_value=self.p.started+4.1):
+        with patch('straight.time.monotonic',return_value=self.p.started+self.p.timeout_s+.1):
             with self.assertRaisesRegex(ValueError,'time_limit'):
                 self.frame(4)
 
@@ -96,3 +96,7 @@ class ClearLane(Straight):
         self.hits = np.vstack((self.hits,[.48,.03]))
         with self.assertRaisesRegex(ValueError,'corridor_obstacle'):
             self.frame(0)
+
+    def test_trial_limits(self):
+        self.assertEqual(Trial().timeout_s,4.)
+        self.assertEqual(Trial(clear_lane=True).timeout_s,6.)

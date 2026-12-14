@@ -17,6 +17,7 @@ class ClearLanePlanner(CorridorPlanner):
 class Trial:
     def __init__(self, *, clear_lane=False):
         self.clear_lane = clear_lane
+        self.timeout_s = 6.0 if clear_lane else 4.0
         self.reset()
         self.created = time.monotonic()
         self.started = None
@@ -29,7 +30,7 @@ class Trial:
 
     def step(self, pose, hits, odom, imu, transform, stamp):
         now = time.monotonic()
-        if self.started is not None and now-self.started>=4.:
+        if self.started is not None and now-self.started>=self.timeout_s:
             raise ValueError('time_limit')
         if self.last is not None and not 0<stamp-self.last<=.18:
             raise ValueError('scan_interval')
@@ -75,5 +76,5 @@ def main():
 
 
 def supervised_lane():
-    print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap',flush=True)
+    print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap | 6 s timeout',flush=True)
     adapter(trial=Trial(clear_lane=True))

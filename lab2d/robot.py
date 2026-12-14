@@ -107,7 +107,7 @@ def main(trial=None):
 
     def watchdog():
         while not shutdown.wait(.02):
-            if trial is not None and trial.started is not None and time.monotonic()-trial.started>=4.:
+            if trial is not None and trial.started is not None and time.monotonic()-trial.started>=trial.timeout_s:
                 halt('time_limit')
             if deadline is not None and time.monotonic()>deadline:
                 halt('watchdog')
