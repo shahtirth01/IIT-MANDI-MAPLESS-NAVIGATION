@@ -30,6 +30,10 @@ class AdapterTest(unittest.TestCase):
         odom = N(header=N(stamp=h.stamp,frame_id='odom'),child_frame_id='base_link',
                  pose=N(pose=N(position=N(x=0.,y=0.),orientation=q)))
         imu = N(header=N(stamp=h.stamp,frame_id='imu_link'),angular_velocity=N(z=0.))
+        if trial=='avoid':
+            params['confirm_detour'] = True
+            scan.ranges[:12] = .55
+            scan.ranges[-12:] = .55
         if trial=='empty':
             scan.ranges[-16:-2] = np.inf
         if trial=='lane':
@@ -67,7 +71,7 @@ class AdapterTest(unittest.TestCase):
                     h.stamp.nanosec += 100000000
                     node.get_clock().now.return_value.nanoseconds += 100000000
             bus['tick']()
-            if trial in ('lane','empty') and enabled:
+            if trial in ('lane','empty','avoid') and enabled:
                 self.assertFalse(published.get('/cmd_vel'))
                 def advance():
                     h.stamp.nanosec += 100000000
@@ -89,12 +93,17 @@ class AdapterTest(unittest.TestCase):
             if enabled:
                 out = published['/cmd_vel']
                 self.assertGreater(out[-1].linear.x,0)
+                if trial=='avoid':
+                    self.assertGreater(abs(out[-1].linear.y),0)
                 if event=='gap':
                     scan.ranges[-15:-2] = np.inf
                     advance()
+                elif event=='lost_box':
+                    scan.ranges[:] = 2.
+                    advance()
                 elif event in ('obstacle','quality'):
                     if event=='obstacle':
-                        scan.ranges[0] = .48
+                        scan.ranges[0] = .18 if trial=='avoid' else .48
                     else:
                         scan.ranges[:80] = np.inf
                     advance()
@@ -106,6 +115,8 @@ class AdapterTest(unittest.TestCase):
                     self.assertEqual(out[-1].linear.x,0)
                 elif event=='stale':
                     node.get_clock().now.return_value.nanoseconds += 300000000
+                    if trial=='avoid':
+                        h.stamp.nanosec += 10000000
                 elif event=='conflict':
                     node.count_publishers.return_value = 2
                 else:
@@ -120,9 +131,12 @@ class AdapterTest(unittest.TestCase):
             raise KeyboardInterrupt
 
         ros.spin_once.side_effect = spin
-        with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock), patch('straight.time',clock), patch('start_gate.read_line',return_value=None):
+        with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock), patch('straight.time',clock), patch('avoid.time',clock), patch('start_gate.read_line',return_value=None):
             from straight import Trial
-            if trial=='empty':
+            if trial=='avoid':
+                from avoid import main
+                main()
+            elif trial=='empty':
                 from straight import empty_lane
                 empty_lane()
             elif trial=='lane':
@@ -158,3 +172,9 @@ class AdapterTest(unittest.TestCase):
         for event in ['stop','estop','watchdog','stale','conflict','obstacle','quality']:
             with self.subTest(event=event):
                 self.exercise(True,event,'empty')
+
+    def test_avoid(self):
+        self.exercise(False,None,'avoid')
+        for event in ['stop','estop','watchdog','stale','quality','obstacle','lost_box']:
+            with self.subTest(event=event):
+                self.exercise(True,event,'avoid')

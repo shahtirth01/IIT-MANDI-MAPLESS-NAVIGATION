@@ -36,11 +36,11 @@ def cloud(scan, transform):
     return (unit(a[valid])*r[valid,None])@R[:2,:2].T+[t.x,t.y]
 
 
-def interlock(now, mono, stamps, receipts, cmd):
+def interlock(now, mono, stamps, receipts, cmd, *, matched=False):
     if (len(stamps)!=3 or len(receipts)!=3
             or not all(0<=now-t<=.25 for t in stamps)
             or not all(0<=mono-t<=.25 for t in receipts)
-            or max(stamps)-min(stamps)>.15):
+            or (not matched and max(stamps)-min(stamps)>.15)):
         return 'stale_or_skew'
     if (not np.isfinite(cmd).all() or norm(cmd[:2])>SPEED+1e-8
             or abs(cmd[2])>.150001):
@@ -68,7 +68,10 @@ def main(trial=None):
     node = rclpy.create_node('mentorpi_lab')
     param = lambda k,v: node.declare_parameter(k,v).value
     enabled = param('enable_motors',False)
-    if trial is not None and enabled and not param('confirm_straight_trial',False):
+    inputs = getattr(trial,'inputs',None)
+    avoid = inputs is not None
+    confirm = 'confirm_detour' if avoid else 'confirm_straight_trial'
+    if trial is not None and enabled and not param(confirm,False):
         raise ValueError('second confirmation required')
     lane = trial is not None and trial.clear_lane
     if lane and enabled:
@@ -80,7 +83,7 @@ def main(trial=None):
     base = param('base_frame','base_link')
     if trial is not None:
         base = 'base_footprint'
-        offset = np.array([.30,0.])
+        offset = np.array([1. if avoid else .30,0.])
     tf = Buffer()
     listener = TransformListener(tf,node)
     planner = Planner() if trial is None else trial.planner
@@ -125,9 +128,14 @@ def main(trial=None):
     node.create_service(Trigger,'/lab/stop',estop)
     node.create_subscription(Bool,'/lab/estop',
                              lambda m: halt('estop') if m.data else None,1)
+    def receive(key,msg):
+        data[key] = (msg,time.monotonic())
+        if avoid:
+            inputs.record(key,data[key])
+
     for kind,key in [(LaserScan,'/scan_raw'),(Odometry,odom_topic),(Imu,'/imu')]:
         node.create_subscription(kind,key,
-            lambda msg,k=key: data.update({k:(msg,time.monotonic())}),qos)
+            lambda msg,k=key: receive(k,msg),qos)
 
     def wait_again(reason):
         if trial.gate is not None and trial.gate.ready_at is not None:
@@ -149,13 +157,22 @@ def main(trial=None):
                 node.get_logger().warn('WAIT | missing '+','.join(missing),throttle_duration_sec=2.)
             return
         pairs = [data[k] for k in ('/scan_raw',odom_topic,'/imu')]
+        if avoid:
+            if last_scan==stamp(pairs[0][0]):
+                return
+            pairs = inputs.match(pairs[0],node.get_clock().now().nanoseconds*1e-9,time.monotonic())
         scan,odom,imu = msgs = [v[0] for v in pairs]
         stamps = list(map(stamp,msgs))
         receipts = [v[1] for v in pairs]
 
         def check(u):
             now = node.get_clock().now().nanoseconds*1e-9
-            why = interlock(now,time.monotonic(),stamps,receipts,u)
+            mono = time.monotonic()
+            if avoid:
+                for name,t,r in zip(('/scan_raw',odom_topic,'/imu'),stamps,receipts):
+                    if not (0<=now-t<=.25 and 0<=mono-r<=.25):
+                        raise ValueError('stale '+name+' age_ms='+str(round((now-t)*1000)))
+            why = interlock(now,mono,stamps,receipts,u,matched=avoid)
             if why!='ok':
                 raise ValueError(why)
             if enabled and (node.count_publishers('/cmd_vel')!=1
@@ -194,8 +211,14 @@ def main(trial=None):
                     return
             if status in ('confirming','ready'):
                 return
-            print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
-                  'raw_remaining_m',round(float(norm(goal-pose[:2])),3),flush=True)
+            if avoid:
+                pose = np.r_[trial.pos,0.]
+                goal = np.array([1.,0.])
+                print('motors',enabled,status,'vx_vy',u[:2].round(3).tolist(),
+                      'estimated_xy',trial.pos.round(3).tolist(),flush=True)
+            else:
+                print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
+                      'raw_remaining_m',round(float(norm(goal-pose[:2])),3),flush=True)
         check(u)
         if status!='tracking':
             halt(status)
@@ -221,7 +244,7 @@ def main(trial=None):
             cycle()
         except Exception as e:
             if lane and trial.started is None:
-                if str(e) in ('stale_or_skew','scan_interval','scan quality','velocity_topic') or type(e).__name__ in ('LookupException','ConnectivityException','ExtrapolationException'):
+                if str(e).startswith('stale ') or str(e) in ('box_not_seen','stale_or_skew','scan_interval','scan quality','velocity_topic') or type(e).__name__ in ('LookupException','ConnectivityException','ExtrapolationException'):
                     wait_again(str(e))
                 else:
                     halt(str(e))
