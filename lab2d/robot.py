@@ -48,7 +48,7 @@ def interlock(now, mono, stamps, receipts, cmd):
     return 'ok'
 
 
-def main():
+def main(trial=None):
     import rclpy
     from rclpy.qos import qos_profile_sensor_data as qos
     from rclpy.time import Time
@@ -68,11 +68,17 @@ def main():
     node = rclpy.create_node('mentorpi_lab')
     param = lambda k,v: node.declare_parameter(k,v).value
     enabled = param('enable_motors',False)
+    if trial is not None and enabled and not param('confirm_straight_trial',False):
+        raise ValueError('second confirmation required')
+    odom_topic = '/odom_raw' if trial is not None else '/odom'
     offset = np.array([param('forward_m',0.),param('left_m',0.)])
     base = param('base_frame','base_link')
+    if trial is not None:
+        base = 'base_footprint'
+        offset = np.array([.30,0.])
     tf = Buffer()
     listener = TransformListener(tf,node)
-    planner = Planner()
+    planner = Planner() if trial is None else trial.planner
     pub = node.create_publisher(Twist,'/cmd_vel',1) if enabled else None
     report = node.create_publisher(String,'/lab/decision',5)
     data = {}
@@ -101,6 +107,8 @@ def main():
 
     def watchdog():
         while not shutdown.wait(.02):
+            if trial is not None and trial.started is not None and time.monotonic()-trial.started>=4.:
+                halt('time_limit')
             if deadline is not None and time.monotonic()>deadline:
                 halt('watchdog')
 
@@ -112,7 +120,7 @@ def main():
     node.create_service(Trigger,'/lab/stop',estop)
     node.create_subscription(Bool,'/lab/estop',
                              lambda m: halt('estop') if m.data else None,1)
-    for kind,key in [(LaserScan,'/scan_raw'),(Odometry,'/odom'),(Imu,'/imu')]:
+    for kind,key in [(LaserScan,'/scan_raw'),(Odometry,odom_topic),(Imu,'/imu')]:
         node.create_subscription(kind,key,
             lambda msg,k=key: data.update({k:(msg,time.monotonic())}),qos)
 
@@ -120,7 +128,7 @@ def main():
         nonlocal goal, yaw0, deadline, last_scan, frames
         if latched is not None or len(data)!=3:
             return
-        pairs = [data[k] for k in ('/scan_raw','/odom','/imu')]
+        pairs = [data[k] for k in ('/scan_raw',odom_topic,'/imu')]
         scan,odom,imu = msgs = [v[0] for v in pairs]
         stamps = list(map(stamp,msgs))
         receipts = [v[1] for v in pairs]
@@ -150,15 +158,29 @@ def main():
         R = matrix(p.orientation)
         yaw = math.atan2(R[1,0],R[0,0])
         pose = np.array([p.position.x,p.position.y,yaw])
+        if trial is not None and current[2]!='lidar_frame':
+            raise ValueError('laser_frame')
         if goal is None:
             yaw0 = yaw
             goal = pose[:2]+rotation(yaw)@offset
-        u,status = planner.step(pose,goal,hits,yaw0)
+        if trial is None:
+            u,status = planner.step(pose,goal,hits,yaw0)
+        else:
+            u,status = trial.step(pose,hits,odom,imu,trans.transform,stamps[0])
+            if status=='confirming':
+                return
+            print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
+                  'raw_remaining_m',round(float(norm(goal-pose[:2])),3),flush=True)
         check(u)
         if status!='tracking':
             halt(status)
         with lock:
             if latched is None:
+                if trial is not None:
+                    check(u)
+                    if deadline is not None and time.monotonic()>=deadline:
+                        halt('watchdog')
+                        return
                 deadline = min(time.monotonic()+.20,min(receipts)+.25,
                                time.monotonic()+min(stamps)+.25-
                                node.get_clock().now().nanoseconds*1e-9)
@@ -171,17 +193,29 @@ def main():
         try:
             cycle()
         except Exception as e:
-            if goal is not None:
+            if trial is not None and trial.started is None and not (enabled and
+                    (trial.good or str(e) in ('corridor_obstacle','unexpected_motion','unexpected_pose','not_straight'))):
+                trial.reset()
+                node.get_logger().warn(str(e),throttle_duration_sec=2.)
+            elif goal is not None:
                 halt(str(e))
             else:
                 node.get_logger().warn(str(e),throttle_duration_sec=2.)
 
-    node.create_timer(.1,tick)
+    node.create_timer(.02 if trial is not None else .1,tick)
     worker = threading.Thread(target=watchdog,daemon=True)
     worker.start()
     try:
         while rclpy.ok():
             rclpy.spin_once(node,timeout_sec=.05)
+            if trial is not None:
+                if trial.started is None and time.monotonic()-trial.created>10.:
+                    halt('startup_timeout')
+                if latched is not None:
+                    for _ in range(3):
+                        send(ZERO)
+                        time.sleep(.03)
+                    break
     except KeyboardInterrupt:
         pass
     finally:

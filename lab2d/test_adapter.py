@@ -9,7 +9,7 @@ import robot
 
 
 class AdapterTest(unittest.TestCase):
-    def exercise(self, enabled, event):
+    def exercise(self, enabled, event, trial=False):
         node = MagicMock()
         bus, published = {}, {}
         params = {'forward_m':1.}
@@ -29,6 +29,13 @@ class AdapterTest(unittest.TestCase):
                  angle_increment=2*np.pi/504,range_min=.05,range_max=12.)
         odom = N(header=N(stamp=h.stamp,frame_id='odom'),child_frame_id='base_link',
                  pose=N(pose=N(position=N(x=0.,y=0.),orientation=q)))
+        imu = N(header=N(stamp=h.stamp,frame_id='imu_link'),angular_velocity=N(z=0.))
+        if trial:
+            params['confirm_straight_trial'] = True
+            tf.transform.translation.x = -.012
+            h.frame_id = 'lidar_frame'
+            odom.child_frame_id = 'base_footprint'
+            odom.twist = N(twist=N(linear=N(x=0.,y=0.),angular=N(z=0.)))
         ros = MagicMock()
         ros.create_node.return_value = node
         ros.ok.return_value = True
@@ -42,8 +49,14 @@ class AdapterTest(unittest.TestCase):
 
         def spin(*args,**kwargs):
             bus['/scan_raw'](scan)
-            bus['/odom'](odom)
-            bus['/imu'](N(header=h))
+            bus['/odom_raw' if trial else '/odom'](odom)
+            bus['/imu'](imu)
+            if trial:
+                for i in (0,1):
+                    bus['tick']()
+                    self.assertFalse(published.get('/cmd_vel'))
+                    h.stamp.nanosec += 100000000
+                    node.get_clock().now.return_value.nanoseconds += 100000000
             bus['tick']()
             self.assertTrue(published['/lab/decision'])
             if enabled:
@@ -70,7 +83,8 @@ class AdapterTest(unittest.TestCase):
 
         ros.spin_once.side_effect = spin
         with patch.dict(sys.modules,mods), patch('signal.signal'):
-            robot.main()
+            from straight import Trial
+            robot.main(Trial() if trial else None)
         node.destroy_node.assert_called_once()
 
     def test_default_dry(self):
@@ -80,3 +94,9 @@ class AdapterTest(unittest.TestCase):
         for event in ['stop','estop','watchdog','stale','conflict']:
             with self.subTest(event=event):
                 self.exercise(True,event)
+
+    def test_trial(self):
+        self.exercise(False,None,True)
+        for event in ['stop','estop','watchdog','stale','conflict']:
+            with self.subTest(event=event):
+                self.exercise(True,event,True)
