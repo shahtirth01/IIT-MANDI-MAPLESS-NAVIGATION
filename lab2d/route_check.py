@@ -52,7 +52,7 @@ def preview(scan, distance, transform=TF, velocity=None, details=None):
     if measured is not None and np.any(measured!=0.):
         return ZERO,'motion_detected'
     # Each frame is a new launch. There is no motion feedback in a stationary test.
-    return CorridorPlanner().step(POSE,np.array([distance,0.]),hits,measured=measured)
+    return CorridorPlanner().step(POSE,np.array([distance,0.]),hits,measured=measured,diagnostics=details)
 
 
 def replay(archive,wall,out):
@@ -102,6 +102,8 @@ def live(distance):
     linear_speeds = []
     recovered = v2_recovered = 0
     worst = None
+    blocked = Counter()
+    widest = None
     deadline = time.monotonic()+15
     try:
         while time.monotonic()<deadline and sum(counts.values())<60:
@@ -148,6 +150,12 @@ def live(distance):
                     elapsed.append((time.monotonic()-started)*1000)
                     if check(u)!='ok':
                         state='late_or_invalid'
+                    if state=='leading_gap':
+                        gap_info = details['blocking']
+                        key = 'rotating' if abs(gap_info['yaw_rad_s'])>1e-8 else str(round(gap_info['bearing_deg']))
+                        blocked[key] += 1
+                        if widest is None or gap_info['width_deg']>widest['width_deg']:
+                            widest = gap_info
                     if state=='tracking' and details.get('would_block_raw'):
                         recovered += 1
                     if state=='tracking' and (np.any(velocity[:2]!=0.) or abs(velocity[2])>1e-4):
@@ -160,7 +168,8 @@ def live(distance):
             streak = streak+1 if state=='tracking' else 0
             longest = max(streak,longest)
         print(json.dumps(dict(stationary_only=True,goal_m=distance,frames=sum(counts.values()),
-                              version=3,v2_motion_recoveries=v2_recovered,yaw_deadband_recoveries=recovered,
+                              version=4,blocked_bearings_deg=dict(blocked),widest_blocking_gap=widest,
+                              v2_motion_recoveries=v2_recovered,yaw_deadband_recoveries=recovered,
                               max_abs_yaw_rad_s=max(yaw_rates,default=None),
                               max_linear_mps=max(linear_speeds,default=None),
                               worst_front_gap_deg_width_deg_span_bound_cm=worst,

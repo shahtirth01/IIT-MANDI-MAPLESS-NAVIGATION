@@ -53,3 +53,16 @@ class StationaryCheck(unittest.TestCase):
         for raw in ([8e-7,-8e-7,0],[0,0,-.000201],[0,1.01e-6,0]):
             self.assertEqual(preview(self.scan(180),1.,velocity=raw)[1],'motion_detected')
         self.assertFalse(stationary_twist([0,-1e-6,STILL_YAW]).any())
+
+    def test_diagonal_gap_outside_straight_sector(self):
+        from unittest.mock import patch
+        from corridor import CorridorPlanner
+        for sign in (-1,1):
+            d = {}
+            with patch.object(CorridorPlanner,'_propose',return_value=(np.array([.0346,.02*sign,0]),'tracking')):
+                u,state = preview(self.scan(120*sign),1.,velocity=[0,0,0],details=d)
+            self.assertEqual(state,'leading_gap')
+            self.assertFalse(u.any())
+            self.assertNotIn('gap',d)
+            self.assertAlmostEqual(d['blocking']['bearing_deg'],30*sign,delta=.2)
+            self.assertAlmostEqual(d['blocking']['center_deg'],120*sign,delta=1)
