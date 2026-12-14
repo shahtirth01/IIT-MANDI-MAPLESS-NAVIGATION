@@ -117,3 +117,11 @@ The 1 m live preview reported 59 motion holds and one timing hold. The translati
 ### Stationary preview V4
 
 The box trial had 53 leading-gap holds and no straight-ahead gap summary. The coverage veto follows proposed translation, whereas V3 telemetry only summarized the forward sector. V4 records rejected proposal bearings and the widest blocking gap in the robot frame using the veto's own mask. A yaw proposal with missing sectors is labeled rotating. This diagnostic is outside the paper's planning and NMPC stages. No clearance or coverage threshold changed. Mirrored 30 degree proposals with gaps near plus or minus 120 degrees reproduce the discrepancy synthetically. All 26 tests passed and the 210 replay rows matched V3. The actual box trial's missing sectors remain unknown until measured.
+
+### V5 stationary detour preview
+
+In the two-bottle trial 52 initial proposals at +30 degrees failed coverage. The widest reported blocking gap was centered at +126.2 degrees with width 7.9 degrees. Its edge at 122.25 degrees is only 92.25 degrees from the proposed translation. The disk check includes approximately 8.4 degrees of mounting and heading margin beyond 90 degrees.
+
+The stationary preview now retries a rejected lateral detour once when straight-ahead coverage passes. During the paper's subgoal ranking stage the retry excludes uncovered bearings, nonforward rays and targets closer than 0.35 m. It uses the same GP and reruns shooting NMPC. All 15 controls must pass directional coverage with no reverse and the first command must pass a braking preview. No gap interpolation, change to the moving controller or motor output. Initial veto counts include recovered frames. Independent launches may disagree on direction.
+
+28 tests passed. All 210 historical replay rows matched V4, including 120 leading gap holds and two quality holds. Synthetic scene() sweep in test_detour.py with signs +/-1, distances 0.46 to 0.66 m by 0.04 m, offsets 0.01, 0.03, 0.05 m and nominal gap widths 6, 8, 10 degrees yielded 108/108 alternate proposals with one missing flank sector. With mirrored gaps on both sides 88 held and 20 still had a covered proposal. These are initial control decisions only. No complete route, measured clearance or hardware result follows from these counts.

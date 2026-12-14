@@ -7,7 +7,9 @@ import zipfile
 from collections import Counter
 from types import SimpleNamespace
 import numpy as np
-from corridor import CorridorPlanner
+from corridor import CorridorPlanner, covered
+from planner import subgoal, shoot
+from scipy.spatial import cKDTree
 from planner import ZERO, LIMIT, norm
 from replay_scans import OFFSET, TF, POSE, gaps
 from robot import stamp, interlock, matrix, cloud
@@ -27,6 +29,34 @@ def stationary_twist(raw):
     if np.hypot(v[0],v[1])<=STILL_LINEAR and abs(v[2])<=STILL_YAW:
         v[:] = 0.
     return v
+
+
+def alternative(planner, hits, goal, mid, widths):
+    """One stationary retry for a blocked detour. Never infer free space in a gap."""
+    if (planner.target is None or abs(planner.target[1])<1e-6
+            or not covered(mid,widths,[.04,0.,0.])):
+        return None
+    tree = cKDTree(hits)
+
+    def allowed(ray):
+        return ray[0]>0 and covered(mid,widths,[*ray,0.])
+
+    def penalty(ends):
+        mask = np.array([allowed(ray) for ray in ends[0]])
+        return np.where(mask & (norm(ends,axis=2)>=.35),0.,np.inf)
+
+    target = subgoal(tree,planner.gp,goal,None,penalty=penalty)
+    # If all costs are infinite argmin can still return an index.
+    if target is None or norm(target)<.35 or not allowed(target):
+        return None
+    plan = shoot(tree,target,ZERO,0.)
+    if plan is None or norm(plan[0,:2])<1e-8:
+        return None
+    if any(v[0]<0 or not covered(mid,widths,v) for v in plan):
+        return None
+    if tree.query(np.linspace(0,.5,11)[:,None]*plan[0,:2])[0].min()<LIMIT:
+        return None
+    return plan[0].copy()
 
 
 def preview(scan, distance, transform=TF, velocity=None, details=None):
@@ -52,7 +82,16 @@ def preview(scan, distance, transform=TF, velocity=None, details=None):
     if measured is not None and np.any(measured!=0.):
         return ZERO,'motion_detected'
     # Each frame is a new launch. There is no motion feedback in a stationary test.
-    return CorridorPlanner().step(POSE,np.array([distance,0.]),hits,measured=measured,diagnostics=details)
+    planner = CorridorPlanner()
+    goal = np.array([distance,0.])
+    cmd,state = planner.step(POSE,goal,hits,measured=measured,diagnostics=details)
+    if state=='leading_gap':
+        alt = alternative(planner,hits,goal,mid,width)
+        if alt is not None:
+            if details is not None:
+                details['rerouted'] = True
+            return alt,'tracking'
+    return cmd,state
 
 
 def replay(archive,wall,out):
@@ -103,6 +142,8 @@ def live(distance):
     recovered = v2_recovered = 0
     worst = None
     blocked = Counter()
+    accepted = Counter()
+    rerouted = 0
     widest = None
     deadline = time.monotonic()+15
     try:
@@ -150,7 +191,10 @@ def live(distance):
                     elapsed.append((time.monotonic()-started)*1000)
                     if check(u)!='ok':
                         state='late_or_invalid'
-                    if state=='leading_gap':
+                    if state=='tracking':
+                        accepted[str(round(float(np.degrees(np.arctan2(u[1],u[0])))))] += 1
+                        rerouted += int(details.get('rerouted',False))
+                    if state=='leading_gap' or (state=='tracking' and details.get('rerouted')):
                         gap_info = details['blocking']
                         key = 'rotating' if abs(gap_info['yaw_rad_s'])>1e-8 else str(round(gap_info['bearing_deg']))
                         blocked[key] += 1
@@ -168,7 +212,8 @@ def live(distance):
             streak = streak+1 if state=='tracking' else 0
             longest = max(streak,longest)
         print(json.dumps(dict(stationary_only=True,goal_m=distance,frames=sum(counts.values()),
-                              version=4,blocked_bearings_deg=dict(blocked),widest_blocking_gap=widest,
+                              version=5,rerouted=rerouted,accepted_bearings_deg=dict(accepted),
+                              blocked_bearings_deg=dict(blocked),widest_blocking_gap=widest,
                               v2_motion_recoveries=v2_recovered,yaw_deadband_recoveries=recovered,
                               max_abs_yaw_rad_s=max(yaw_rates,default=None),
                               max_linear_mps=max(linear_speeds,default=None),
