@@ -6,8 +6,17 @@ from planner import ZERO, norm, rotation
 from robot import matrix, main as adapter
 
 
+class ClearLanePlanner(CorridorPlanner):
+    """For an independently inspected, empty, supervised 30 cm lane only."""
+    def coverage_gaps(self,hits):
+        mid,width = super().coverage_gaps(hits)
+        mask = width>np.deg2rad(7.)
+        return mid[mask],width[mask]
+
+
 class Trial:
-    def __init__(self):
+    def __init__(self, *, clear_lane=False):
+        self.clear_lane = clear_lane
         self.reset()
         self.created = time.monotonic()
         self.started = None
@@ -16,7 +25,7 @@ class Trial:
         self.good = 0
         self.last = None
         self.origin = None
-        self.planner = CorridorPlanner()
+        self.planner = ClearLanePlanner() if self.clear_lane else CorridorPlanner()
 
     def step(self, pose, hits, odom, imu, transform, stamp):
         now = time.monotonic()
@@ -63,3 +72,8 @@ class Trial:
 
 def main():
     adapter(trial=Trial())
+
+
+def supervised_lane():
+    print('Straight trial only | 7 deg | 0.30 m target | 0.10 m/s cap',flush=True)
+    adapter(trial=Trial(clear_lane=True))

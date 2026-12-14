@@ -58,3 +58,41 @@ class Straight(unittest.TestCase):
             self.frame(i)
         with self.assertRaisesRegex(ValueError,'scan_interval'):
             self.frame(5)
+
+
+class ClearLane(Straight):
+    def setUp(self):
+        super().setUp()
+        self.p = Trial(clear_lane=True)
+
+    def missing(self,deg):
+        from replay_scans import OFFSET
+        # Reduce to realistic beam counts while retaining the two gap boundaries.
+        angles = np.arange(-179.9,180,.72)
+        edges = -4.3+np.array([-1,1])*deg/2
+        angles = np.r_[angles[abs(angles+4.3)>deg/2],edges]
+        self.hits = OFFSET+2*unit(np.deg2rad(angles))
+
+    def test_recorded_geometry(self):
+        self.missing(6.44)
+        for i in range(5):
+            u,state = self.frame(i)
+        self.assertEqual(state,'tracking')
+        self.assertAlmostEqual(u[0],.10)
+        self.p = Trial()
+        self.assertEqual(self.frame(0)[1],'leading_gap')
+
+    def test_wider_gap_mid_run(self):
+        self.missing(6.99)
+        for i in range(4):
+            self.frame(i)
+        self.missing(7.01)
+        u,state=self.frame(4)
+        self.assertEqual(state,'previous_coverage')
+        self.assertFalse(u.any())
+
+    def test_detected_obstacle(self):
+        self.missing(6.44)
+        self.hits = np.vstack((self.hits,[.48,.03]))
+        with self.assertRaisesRegex(ValueError,'corridor_obstacle'):
+            self.frame(0)

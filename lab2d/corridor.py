@@ -25,13 +25,16 @@ def covered(mid, widths, velocity):
 
 class CorridorPlanner(Planner):
     """Every proposal, including stored controls, is checked before release."""
+    def coverage_gaps(self,hits):
+        return gaps(hits,OFFSET)
+
     def step(self, pose, goal, hits, yaw_ref=0., measured=None, diagnostics=None):
         if (len(hits)<120 or not np.isfinite(hits).all()
                 or not np.isfinite(np.r_[pose,goal,yaw_ref]).all()):
             return self.stop('invalid')
         if norm(hits,axis=1).min()<LIMIT:
             return self.stop('proximity')
-        mid,widths = gaps(hits,OFFSET)
+        mid,widths = self.coverage_gaps(hits)
         if measured is not None and not np.isfinite(measured).all():
             return self.stop('invalid_twist')
         if len(mid):

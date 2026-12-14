@@ -30,6 +30,8 @@ class AdapterTest(unittest.TestCase):
         odom = N(header=N(stamp=h.stamp,frame_id='odom'),child_frame_id='base_link',
                  pose=N(pose=N(position=N(x=0.,y=0.),orientation=q)))
         imu = N(header=N(stamp=h.stamp,frame_id='imu_link'),angular_velocity=N(z=0.))
+        if trial=='lane':
+            scan.ranges[-10:-2] = np.inf
         if trial:
             params['confirm_straight_trial'] = True
             tf.transform.translation.x = -.012
@@ -46,6 +48,11 @@ class AdapterTest(unittest.TestCase):
         mods['tf2_ros'].Buffer.return_value.lookup_transform.return_value = tf
         mods['geometry_msgs.msg'].Twist = lambda:N(linear=N(),angular=N())
         mods['std_msgs.msg'].String = N
+
+        # Keep mock receipt time aligned with the simulated ROS clock.
+        # A slow test host must not age synthetic messages during a callback.
+        clock = N(monotonic=lambda:node.get_clock().now.return_value.nanoseconds*1e-9,
+                  sleep=time.sleep)
 
         def spin(*args,**kwargs):
             bus['/scan_raw'](scan)
@@ -65,7 +72,9 @@ class AdapterTest(unittest.TestCase):
                 if event=='stop':
                     bus['/lab/stop'](None,N())
                 elif event=='watchdog':
-                    time.sleep(.3)
+                    node.get_clock().now.return_value.nanoseconds += 300000000
+                    time.sleep(.10)
+                    self.assertEqual(out[-1].linear.x,0)
                 elif event=='stale':
                     node.get_clock().now.return_value.nanoseconds += 300000000
                 elif event=='conflict':
@@ -82,9 +91,13 @@ class AdapterTest(unittest.TestCase):
             raise KeyboardInterrupt
 
         ros.spin_once.side_effect = spin
-        with patch.dict(sys.modules,mods), patch('signal.signal'):
+        with patch.dict(sys.modules,mods), patch('signal.signal'), patch.object(robot,'time',clock):
             from straight import Trial
-            robot.main(Trial() if trial else None)
+            if trial=='lane':
+                from straight import supervised_lane
+                supervised_lane()
+            else:
+                robot.main(Trial() if trial else None)
         node.destroy_node.assert_called_once()
 
     def test_default_dry(self):
@@ -100,3 +113,9 @@ class AdapterTest(unittest.TestCase):
         for event in ['stop','estop','watchdog','stale','conflict']:
             with self.subTest(event=event):
                 self.exercise(True,event,True)
+
+    def test_lane(self):
+        self.exercise(False,None,'lane')
+        for event in ['stop','estop','watchdog','stale','conflict']:
+            with self.subTest(event=event):
+                self.exercise(True,event,'lane')

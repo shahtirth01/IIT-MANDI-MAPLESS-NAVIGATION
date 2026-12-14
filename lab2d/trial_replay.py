@@ -9,8 +9,8 @@ from replay_scans import TF
 from robot import cloud
 
 
-def replay(rows):
-    trial = Trial()
+def replay(rows,clear_lane=False):
+    trial = Trial(clear_lane=clear_lane)
     imu = NS(header=NS(frame_id='imu_link'),angular_velocity=NS(z=0.))
     odom = NS(header=NS(frame_id='odom'),twist=NS(twist=NS(
               linear=NS(x=0.,y=0.),angular=NS(z=0.))))
@@ -31,8 +31,9 @@ def replay(rows):
 
 
 if __name__=='__main__':
+    lane = '--clear-lane' in sys.argv[3:]
     with zipfile.ZipFile(sys.argv[1]) as z:
         for name in ('clear_path.json','front_obstacle.json','side_obstacle.json'):
-            print(name,replay(json.loads(z.read(name))))
+            print(name,replay(json.loads(z.read(name)),lane))
     with open(sys.argv[2]) as f:
-        print('wall',replay(json.load(f)))
+        print('wall',replay(json.load(f),lane))
