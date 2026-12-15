@@ -84,3 +84,30 @@ This entry supersedes the original simulator assumptions only for mentorpi_3d.py
 * Section V uses internal distances scaled by 30. A centered 0.212 by 0.171 m body uses the larger 0.16 m planning radius and 0.05 m additional clearance. Goal tolerance is 1/30 m. The virtual wheelbase is 3.807/30 m. Steering, tilt and step limits remain assumptions. The 0.163 m scanner height, four sectors, ideal leveling, 192 azimuth samples and 131 elevation samples are a simulation fixture. The manuscript's CARLA sensor is different. Body occlusion and sensor latency are omitted.
 
 [Stage 1 evidence](review-evidence/stage1/README.md) includes isolated corrections, independent checks, failures and flat controls. No hardware validation is claimed.
+
+### Stage 1 opt-in corrections (`mentorpi_3d.py --fixed --kl 5`)
+
+Off by default; without the flags all 32 seed-7 scenes reproduce the committed status and tick count.
+
+| Paper location | Implemented behavior and reason | Validation and open question |
+|---|---|---|
+| S_k, Eqs. 2–7 | GP fit and KL use returns under the local raster only (`grid_extent`). Inducing points were spread over returns out to sensor range. | Main effect: scenes with a first-tick subgoal 2/20 → 17/20 (seed 7). |
+| Eq. 2 kernel on z=[α,β] | RBF distance between unit ray directions. The previous embedding separated azimuths that coincide straight below the sensor. | With the local region: 18/20 first-tick subgoals on seeds 7 and 101; false rejection of safe cells 8.0% → 0.3% (seed 7). Kernel parameters, M=100, noise, forgetting unchanged. |
+| Eqs. 21–22 | On reaching g* within the goal tolerance, or exhausting the horizon, select the next subgoal and solve NMPC with the existing GP. KL still alone gates GP fits. | Interpretation of "completed subgoal intervals"; Eq. 14 does not state it. Confirm with authors. |
+| G^f, Eqs. 10–12 | Try candidates in J_SG order until NMPC solves. Segment width uses the segment's uncapped reach. | No change to costs, weights or constraints. |
+| Eq. 6 δ_KL | 5 nats. Largest score for 0 and 5 mm displaced scans on maps 1–10 (seeds 7001/101) under this profile was 4.88. | 375 came from a different sensor profile and never triggered. |
+
+Seed 7 result: **0/20 arena and 0/10 atlas goals.** Arena scenes that move: 2/20 → 18/20. Mean arena final distance 1.42 m → 1.18 m. No arena run went below 5 cm. **Atlas 12 reached −5.3 cm on the slope-mask proxy**, so these flags are not cleared for hardware. Remaining stop: `infeasible_nmpc` (16/20 arenas). Flat 130 cm also fails.
+Tried and not adopted: footprint-scale slope window, other kernel length/variance, M=200/400, median reach, absolute heading in C_dir. Adding a goal-bearing candidate with median reach gave 1/20 (map 13); it is not in the paper and is not included.
+
+### Mecanum platform, goal candidate and retrace (opt-in, 14 Dec)
+
+| Switch | Behavior | Result, seed 7, with `--fixed --kl 5` |
+|---|---|---|
+| (none) | Previous patch. | Arenas 0/20, flat 1/2. |
+| `--mecanum` | F_nu of Eq. 1 is a holonomic base, u=[vx, vy, yaw rate]. vy reuses the speed weights and yaw rate the steering weights. The terminal controller and retrace move sideways. | Arenas 0/20, flat 2/2. |
+| `--goal-candidate` | One extra candidate on the goal bearing, checked by the same swept footprint and ranked by the same J_SG. Not in the paper. | Alone: arenas 0/20, flat 1/2. |
+| `--mecanum --goal-candidate` | Best tested combination. | Arenas 2/20 (maps 1, 13), flat 2/2. Seed 5151 (unused before): the same. |
+| `--retrace` | With no solvable subgoal, drive back along the trail and add 30*max(0, 1-distance/stride) to J_SG near the failed subgoal. KL still gates GP fits. | With mecanum: arenas 0/20; with both: 2/20. Many runs loop to the tick limit or are rejected while backing out. Not recommended. |
+
+vy_max 5 and yaw_rate_max 2 rad/s, yaw acceleration 4 rad/s^2 (internal units) are placeholders, not measured MentorPi limits. No arena run went below 5 cm (analytic). Atlas runs still go below zero on the slope proxy (seed 7: -3.3 cm best combination, -11.2 cm with retrace). Not cleared for hardware.

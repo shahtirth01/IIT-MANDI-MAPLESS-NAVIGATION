@@ -16,10 +16,12 @@ from image_terrain import ImageTerrain
 from mentorpi_profile import LENGTH_M, WIDTH_M, planning_radius
 
 
-def profile():
+def profile(fixed=False, goal_candidate=False, retrace=False, mecanum=False):
     return replace(Config(), schedule="paper", recovery=False, heading_aware=True,
                    scan_sectors=4, kl_threshold=375., width=WIDTH_M*S, length=LENGTH_M*S,
-                   minimum_body_radius=planning_radius()*S, sensor_height=.163*S)
+                   minimum_body_radius=planning_radius()*S, sensor_height=.163*S,
+                   local_gp=fixed, sphere_kernel=fixed, continue_on_arrival=fixed, ranked_subgoals=fixed, segment_range=fixed,
+                   goal_candidate=goal_candidate, retrace=retrace, mecanum=mecanum)
 
 
 def attitude(scene, xy, yaw):
@@ -41,7 +43,7 @@ def audit(scene, rows, final, c):
         nxt = rows[i+1] if i+1<len(rows) else None
         end = [nxt['x'],nxt['y']] if nxt else final
         # Last row can also be a move at the tick limit.
-        expected = r['speed']*S*np.tan(r['steer'])/c.wheelbase
+        expected = r['omega'] if c.mecanum else r['speed']*S*np.tan(r['steer'])/c.wheelbase
         end_yaw = nxt['yaw'] if nxt else r['actual_yaw_end']
         rate = float(wrap(end_yaw-yaw)/c.dt)
         angles = np.array([attitude(scene,xy,a) for xy,a in zip(
@@ -52,6 +54,8 @@ def audit(scene, rows, final, c):
               abs(rate-expected)<1e-6 and abs(r['steer'])<=c.steer_max+1e-5 and
               abs(rate*r['speed']*S)<=c.lateral_accel+1e-5 and
               c.v_min-1e-5<=r['speed']*S<=c.v_max+1e-5)
+        if c.mecanum:
+            ok = (ok and abs(r['vy']*S)<=c.vy_max+1e-5 and abs(rate)<=c.yaw_rate_max+1e-5)
         invalid += int(not ok)
         r.update(end_x_m=end[0],end_y_m=end[1],end_yaw_rad=end_yaw,
                  roll_rad=angles[0,0],pitch_rad=angles[0,1],yaw_rate_rad_s=rate,
@@ -90,8 +94,7 @@ class FlatControl(MiniArena):
 
 
 def case(job):
-    out,suite,number,seed = job
-    c = profile()
+    out,suite,number,seed,c = job
     if suite=="flat":
         scene = FlatControl(11,seed)
         scene.name = "Flat control"
@@ -126,11 +129,18 @@ if __name__=="__main__":
     p.add_argument("output",type=Path)
     p.add_argument("--seed",type=int,required=True)
     p.add_argument("--workers",type=int,default=4)
+    p.add_argument("--fixed",action="store_true",help="local GP region, ray-distance kernel, subgoal intervals")
+    p.add_argument("--kl",type=float,help="override the KL threshold")
+    for name in ("goal-candidate","retrace","mecanum"):
+        p.add_argument("--"+name,action="store_true")
     a=p.parse_args()
+    c=profile(a.fixed,a.goal_candidate,a.retrace,a.mecanum)
+    if a.kl is not None:
+        c=replace(c,kl_threshold=a.kl)
     a.output.mkdir(parents=True,exist_ok=False)
-    (a.output/"profile.json").write_text(json.dumps(asdict(profile()),indent=2))
-    jobs=[(a.output,suite,i,a.seed) for suite,nums in
+    (a.output/"profile.json").write_text(json.dumps(asdict(c),indent=2))
+    jobs=[(a.output,suite,i,a.seed,c) for suite,nums in
           [('arena',range(1,21)),('atlas',range(11,21))] for i in nums]
-    jobs += [(a.output,"flat",cm,a.seed) for cm in (12,130)]
+    jobs += [(a.output,"flat",cm,a.seed,c) for cm in (12,130)]
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
         write_csv(a.output/"results.csv",list(pool.map(case,jobs)))

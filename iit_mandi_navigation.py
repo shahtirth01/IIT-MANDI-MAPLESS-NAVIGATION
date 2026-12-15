@@ -75,6 +75,22 @@ class Config:
     branch_memory_ticks: int = 350
     reverse_speed: float = 1.4
     minimum_body_radius: float = 0.
+    local_gp: bool = False  # S_k is the region under the local raster
+    sphere_kernel: bool = False  # RBF distance between unit ray directions
+    continue_on_arrival: bool = False  # next subgoal interval, same GP model
+    ranked_subgoals: bool = False  # best J_SG candidate that NMPC can solve
+    segment_range: bool = False  # segment width uses its own radial distance
+    goal_candidate: bool = False  # also offer the goal bearing to Eq. 10
+    retrace: bool = False  # back out of a dead end and penalise that subgoal
+    retrace_penalty: float = 30.
+    mecanum: bool = False  # F_nu of Eq. 1: input [vx, vy, yaw rate]
+    vy_max: float = 5.  # placeholders until the MentorPi limits are measured
+    yaw_rate_max: float = 2.
+    yaw_accel: float = 4.
+
+    @property
+    def inputs(self):
+        return 3 if self.mecanum else 2
 
     @property
     def body_radius(self):
@@ -111,6 +127,8 @@ def spherical(points):
 
 
 def step(state, control, c):
+    if len(control) == 3:
+        return rollout(state, np.asarray(control, float)[None], c)[0]
     speed, steer = control
     dyaw = c.dt * speed * np.tan(steer) / c.wheelbase
     mid = state[2] + .5 * dyaw
@@ -414,10 +432,16 @@ class SparseTerrainGP:
         self.history = deque(maxlen=c.retain_scans)
         self.anchor = None
 
-    def kernel(self, a, b):
+    def embed(self, z):
+        a, b = z.T
+        if self.c.sphere_kernel:
+            # All azimuths meet straight below the sensor. Compare unit rays.
+            return np.column_stack((np.cos(b)*np.cos(a), np.cos(b)*np.sin(a), np.sin(b)))
         # Chordal azimuth distance makes the covariance continuous at +/- pi.
-        def embed(z):
-            return np.column_stack((np.cos(z[:, 0]), np.sin(z[:, 0]), z[:, 1]))
+        return np.column_stack((np.cos(a), np.sin(a), b))
+
+    def kernel(self, a, b):
+        embed = self.embed
         return self.c.signal_std**2 * np.exp(-cdist(embed(a), embed(b), "sqeuclidean")
                                                / (2*self.c.kernel_length**2))
 
@@ -445,7 +469,7 @@ class SparseTerrainGP:
         residual = y - self.prior(z)
         self.bias = np.average(residual, weights=weights)
         # Greedy age-weighted farthest-point coverage; recompute the capped set each update.
-        features = np.column_stack((np.cos(z[:, 0]), np.sin(z[:, 0]), z[:, 1]))
+        features = self.embed(z)
         idx = int(np.argmax(weights))
         nearest = np.full(len(z), np.inf)
         selected = []
@@ -631,11 +655,11 @@ class LocalTerrain:
 TERRAIN_WEIGHTS = np.array([50., 20., 10., 100., 4.])
 
 
-def paper_subgoal(state, goal, previous, terrain, c):
+def paper_subgoal(state, goal, previous, terrain, c, ranked=False, penalised=()):
     """Eqs. 8–10 on the angular profile of the locally verified raster."""
     pos = state[:2]
     if np.max(np.abs(goal-pos)) <= c.grid_extent and terrain.path(pos, goal) is not None:
-        return goal.copy()
+        return [goal.copy()] if ranked else goal.copy()
     # A ray ends at its first unverified sample. Adjacent rays with the
     # same quantized reach define a segment of the unfolded local boundary.
     spacing = .18
@@ -649,6 +673,7 @@ def paper_subgoal(state, goal, previous, terrain, c):
     reach = radii[np.maximum(0, counts-1)]
     # A ray beyond the local target cap has the same usable length as its
     # neighbour at that cap. Segment in the same coordinates used for g.
+    full_reach = reach
     reach = np.minimum(reach, c.stride_limit)
     bands = np.floor(reach/c.grid_step).astype(int)
     # Start at a segment boundary so a contiguous rear sector is not split at pi.
@@ -657,10 +682,11 @@ def paper_subgoal(state, goal, previous, terrain, c):
     order = np.roll(np.arange(len(angles)), -start)
     bounds = np.r_[0, np.flatnonzero(np.diff(bands[order]))+1, len(order)]
     best_cost, best = np.inf, None
+    scored = []
     da = np.deg2rad(4.)
     for left, right in zip(bounds[:-1], bounds[1:]):
         representative = reach[order[left:right]].min()
-        width = representative*(right-left)*da
+        width = (full_reach[order[left:right]].min() if c.segment_range else representative)*(right-left)*da
         slots = int(width/(c.width+c.segment_margin))
         if width <= c.width+c.segment_margin:
             continue
@@ -677,8 +703,28 @@ def paper_subgoal(state, goal, previous, terrain, c):
                 continue
             switch = norm(g-previous) if previous is not None else 0.
             cost = 5.*(TERRAIN_WEIGHTS @ terms**2) + norm(goal-g) + .2*wrap(bearing) + 5.*switch
+            scored.append((cost, g))
             if cost < best_cost:
                 best_cost, best = cost, g
+    if c.goal_candidate:
+        bearing = wrap(np.arctan2(*(goal-pos)[::-1])-state[2])
+        ray = np.argmin(np.abs(wrap(angles-bearing)))
+        length = min(full_reach[ray], c.stride_limit, norm(goal-pos))
+        g = pos + length*np.array([np.cos(state[2]+bearing), np.sin(state[2]+bearing)])
+        terms = terrain.path(pos, g) if length > c.tolerance else None
+        if terms is not None:
+            switch = norm(g-previous) if previous is not None else 0.
+            cost = 5.*(TERRAIN_WEIGHTS @ terms**2) + norm(goal-g) + .2*wrap(bearing) + 5.*switch
+            scored.append((cost, g))
+            if cost < best_cost:
+                best_cost, best = cost, g
+    if penalised:
+        # A lower preference near subgoals that led into a dead end, never a veto.
+        scored = [(cost + c.retrace_penalty*max([0.]+[1.-norm(g-q)/c.stride_limit for q in penalised]), g)
+                  for cost, g in scored]
+        best = min(scored, key=lambda pair: pair[0])[1] if scored else None
+    if ranked:
+        return [g for _, g in sorted(scored, key=lambda pair: pair[0])]
     return best
 
 
@@ -737,6 +783,13 @@ def subgoal(state, goal, previous, terrain, c):
 
 
 def rollout(state, controls, c):
+    if controls.shape[1] == 3:
+        dyaw = c.dt*controls[:, 2]
+        yaw = state[2]+np.cumsum(dyaw)
+        mid = yaw-.5*dyaw
+        vx, vy = c.dt*controls[:, 0], c.dt*controls[:, 1]
+        return np.column_stack((state[0]+np.cumsum(vx*np.cos(mid)-vy*np.sin(mid)),
+                                state[1]+np.cumsum(vx*np.sin(mid)+vy*np.cos(mid)), yaw))
     ds = c.dt*controls[:, 0]
     dyaw = ds*np.tan(controls[:, 1])/c.wheelbase
     yaw = state[2]+np.cumsum(dyaw)
@@ -753,15 +806,20 @@ def solve_nmpc(state, target, last, terrain, c):
     distance = norm(target-state[:2])
     bearing = wrap(np.arctan2(*(target-state[:2])[::-1])-state[2])
     # Each decision is an increment per tick in one block, then integrated to controls.
-    initial = np.zeros((decisions, 2))
-    initial[0] = [np.clip((distance/c.dt/c.horizon-last[0])/5, -c.acceleration*c.dt,
-                          c.acceleration*c.dt), np.clip(bearing/5, -c.steer_rate*c.dt, c.steer_rate*c.dt)]
+    nu = len(last)
+    initial = np.zeros((decisions, nu))
+    if nu == 3:
+        wanted = distance/c.dt/c.horizon*np.array([np.cos(bearing), np.sin(bearing)])
+        initial[0, :2] = np.clip((wanted-last[:2])/5, -c.acceleration*c.dt, c.acceleration*c.dt)
+    else:
+        initial[0] = [np.clip((distance/c.dt/c.horizon-last[0])/5, -c.acceleration*c.dt,
+                              c.acceleration*c.dt), np.clip(bearing/5, -c.steer_rate*c.dt, c.steer_rate*c.dt)]
     cache_x, cache = None, None
     def evaluate(x):
         nonlocal cache_x, cache
         if cache_x is not None and np.array_equal(x, cache_x):
             return cache
-        increments = x.reshape(-1, 2)
+        increments = x.reshape(-1, nu)
         if paper:
             # Nc independent moves, followed by zero increments (Eq. 14).
             du = np.pad(increments, ((0, c.horizon-decisions), (0, 0)))
@@ -772,7 +830,8 @@ def solve_nmpc(state, target, last, terrain, c):
         # The bound covers the complete footprint between discrete poses.
         starts = np.vstack((state, states[:-1]))
         mids = (starts[:, :2]+states[:, :2])/2
-        half_gap = .25*c.dt*np.abs(u[:, 0]) + .01
+        speed = norm(u[:, :2]) if nu == 3 else np.abs(u[:, 0])
+        half_gap = .25*c.dt*speed + .01
         clear = np.minimum.reduce([terrain.margins(starts[:, :2],starts[:,2]), terrain.margins(mids,(starts[:,2]+states[:,2])/2),
                                    terrain.margins(states[:, :2],states[:,2])]) - half_gap
         delta = target - starts[:, :2]
@@ -786,16 +845,23 @@ def solve_nmpc(state, target, last, terrain, c):
         if paper:
             yaw_error = wrap(starts[:, 2] - np.arctan2(delta[:, 1], delta[:, 0]))
             heading_cost = 2.*np.where(d2 > 1e-12, yaw_error**2, 0.).sum()
-        cost = (3.*d2.sum() + heading_cost + np.sum(u*u*[1.5, 2.25])
-                + np.sum(du*du*[2.70, 2.50]) + 2.5*np.sum((terms**2) @ TERRAIN_WEIGHTS)
-                + 15.*terminal2 + 2.*u[-1, 0]**2)
+        r_w, s_w = ([1.5, 1.5, 2.25], [2.70, 2.70, 2.50]) if nu == 3 else ([1.5, 2.25], [2.70, 2.50])
+        cost = (3.*d2.sum() + heading_cost + np.sum(u*u*r_w)
+                + np.sum(du*du*s_w) + 2.5*np.sum((terms**2) @ TERRAIN_WEIGHTS)
+                + 15.*terminal2 + 2.*np.sum(u[-1, :nu-1]**2))
+        if nu == 3:
+            margins = np.r_[u[:, 0]-c.v_min, c.v_max-u[:, 0], c.vy_max-np.abs(u[:, 1]),
+                            c.yaw_rate_max-np.abs(u[:, 2]), c.lateral_accel-speed*np.abs(u[:, 2]),
+                            clear, c.terminal_radius**2-terminal2]
+            cache_x, cache = x.copy(), (cost, margins, u)
+            return cache
         lat = u[:, 0]**2*np.tan(u[:, 1])/c.wheelbase
         margins = np.r_[u[:, 0]-c.v_min, c.v_max-u[:, 0], c.steer_max-np.abs(u[:, 1]),
                         c.lateral_accel-np.abs(lat), clear, c.terminal_radius**2-terminal2]
         cache_x, cache = x.copy(), (cost, margins, u)
         return cache
-    bounds = [(-c.acceleration*c.dt, c.acceleration*c.dt),
-              (-c.steer_rate*c.dt, c.steer_rate*c.dt)]*decisions
+    limits = ([c.acceleration, c.acceleration, c.yaw_accel] if nu == 3 else [c.acceleration, c.steer_rate])
+    bounds = [(-a*c.dt, a*c.dt) for a in limits]*decisions
     result = minimize(lambda x:evaluate(x)[0], initial.ravel(), method="SLSQP", bounds=bounds,
                       constraints=[{"type":"ineq", "fun":lambda x:evaluate(x)[1]}],
                       options={"maxiter":65, "ftol":1e-5})
@@ -975,12 +1041,37 @@ class RouteRecovery:
         return control, "backtrack"
 
 
+def brake(last, c):
+    """One admissible step toward rest."""
+    control = last.copy()
+    moving = slice(0, 2) if len(last) == 3 else slice(0, 1)
+    control[moving] -= np.clip(control[moving], -c.acceleration*c.dt, c.acceleration*c.dt)
+    if len(last) == 3:
+        control[2] -= np.clip(control[2], -c.yaw_accel*c.dt, c.yaw_accel*c.dt)
+    return control
+
+
+def holonomic(state, target, last, c, cap):
+    """Mecanum velocity toward a point. The body keeps its heading."""
+    delta = (target-state[:2]) @ rotation(state[2])
+    wanted = 2.*delta
+    wanted *= min(1., cap/max(norm(wanted), 1e-9))
+    wanted = np.clip(wanted, [c.v_min, -c.vy_max], [c.v_max, c.vy_max])
+    control = brake(last, c)
+    control[:2] = last[:2] + np.clip(wanted-last[:2], -c.acceleration*c.dt, c.acceleration*c.dt)
+    return control
+
+
 def terminal_feedback(state, target, last, c):
-    """Numerical kappa_f for the virtual bicycle. Caller checks swept terrain."""
+    """Numerical kappa_f for the virtual bicycle or mecanum base. Caller checks swept terrain."""
     delta = target-state[:2]
     distance = norm(delta)
     if distance <= 1e-6:
         return None
+    if len(last) == 3:
+        control = holonomic(state, target, last, c, c.v_max)
+        remain = norm(step(state, control, c)[:2]-target)
+        return None if remain >= distance-1e-8 else control
     error = wrap(np.arctan2(delta[1], delta[0])-state[2])
     # Pure pursuit curvature, with a proportional longitudinal approach.
     steer = np.arctan2(2*c.wheelbase*np.sin(error), distance)
@@ -1007,8 +1098,10 @@ class Navigator:
         self.active_goal = None
         self.preview = None
         self.hold_ticks = 0
-        self.held_input = np.zeros(2)
-        self.last = np.zeros(2)
+        self.held_input = np.zeros(c.inputs)
+        self.last = np.zeros(c.inputs)
+        self.trail, self.departures, self.penalised = [], [], []
+        self.retreat = None
         self.counts = Counter()
         self.tick = 0
         self.recent_elevations = deque(maxlen=c.elevation_history)
@@ -1022,7 +1115,7 @@ class Navigator:
         def stop(reason):
             self.buffer.clear()
             self.hold_ticks = 0
-            self.last = np.zeros(2)
+            self.last = np.zeros(c.inputs)
             record["event"] = reason
             return self.last.copy(), record
         if self.routes is not None:
@@ -1030,10 +1123,10 @@ class Navigator:
                           direct_clear_m=None, low_return_m=None, departure_deg=None, goal_offset_deg=None,
                           preview_x=None, preview_y=None, branch_penalties=0)
         capturing = norm(state[:2]-self.goal) <= c.tolerance
-        if capturing and abs(self.last[0]) <= c.acceleration*c.dt:
+        if capturing and norm(self.last[:2 if c.mecanum else 1]) <= c.acceleration*c.dt:
             # Speed reaches zero within one admissible increment; steering can relax later.
             self.buffer.clear()
-            self.last[0] = 0.
+            self.last[:2 if c.mecanum else 1] = 0.
             record["event"] = "goal"
             return self.last.copy(), record
         scan = np.asarray(scan, float)
@@ -1044,6 +1137,10 @@ class Navigator:
         if len(scan) < 10:
             return stop("insufficient_scan")
         world = to_world(scan, sensor)
+        if c.local_gp:
+            world = world[np.abs(world[:, :2]-state[:2]).max(axis=1) <= c.grid_extent]
+            if len(world) < 10:
+                return stop("insufficient_scan")
         first = gp.anchor is None
         if not first:
             score, predicted, trusted = gp.observe(world)
@@ -1074,13 +1171,29 @@ class Navigator:
             low = below & (along>0.) & (across<=terrain.radius)
             if np.any(low):
                 record["low_return_m"] = float(np.min(along[low]))
+        if c.retrace and (not self.trail or norm(self.trail[-1]-state[:2]) >= .3):
+            self.trail.append(state[:2].copy())
         def recover(reason):
+            if c.retrace:
+                if self.retreat is not None:
+                    self.retreat = None
+                while self.departures:
+                    point, chosen, index = self.departures.pop()
+                    if norm(state[:2]-point) < 2*c.tolerance:
+                        self.penalised.append(chosen)
+                        continue
+                    self.penalised.append(chosen)
+                    self.retreat = (point, index, len(self.trail)-1)
+                    return stop("begin_retreat")
             if routes is not None and routes.begin_retreat(state, self.tick):
                 record.update(route_event=reason, checkpoint_x=routes.retreat.xy[0],
                               checkpoint_y=routes.retreat.xy[1], saved_alternatives=len(routes.retreat.alternatives))
                 return stop("begin_retreat")
             return stop(reason)
         invalidated = False
+        # Eqs. 21-22: an interval ends inside the goal tolerance of its subgoal.
+        arrived = (c.continue_on_arrival and self.active_goal is not None and not capturing
+                   and norm(state[:2]-self.active_goal) <= c.tolerance)
         if routes is not None and routes.retreat is None:
             routes.visit(state)
             if self.buffer and not capturing:
@@ -1099,32 +1212,54 @@ class Navigator:
             reason = "goal_braking"
             self.buffer.clear()
             self.active_goal = self.goal.copy()
-            control = self.last.copy()
-            control[0] -= np.sign(control[0])*c.acceleration*c.dt
+            control = brake(self.last, c)
             self.buffer.append(control)
+        elif self.retreat is not None:
+            point, index, cursor = self.retreat
+            self.buffer.clear()
+            if norm(state[:2]-point) <= c.tolerance:
+                del self.trail[index+1:]
+                self.retreat, self.active_goal = None, None
+                return stop("decision_reached")
+            while cursor > index and norm(state[:2]-self.trail[cursor]) < .7:
+                cursor -= 1
+            self.retreat = (point, index, cursor)
+            self.active_goal = self.trail[cursor].copy()
+            control = holonomic(state, self.active_goal, self.last, c, c.reverse_speed)
+            self.buffer.append(control)
+            reason = "backtrack"
         elif (self.mode == "adaptive" and c.schedule == "paper" and not update
-              and self.active_goal is not None
+              and not arrived and self.active_goal is not None
               and norm(state[:2]-self.active_goal) <= c.terminal_radius):
             # Eq. 14 terminal branch. No model update or new subgoal is implied.
             self.buffer.clear()
             control = terminal_feedback(state, self.active_goal, self.last, c)
-            if control is None:
+            if control is None and not c.continue_on_arrival:
                 return stop("terminal_stalled")
+            if control is None:
+                # kappa_f cannot close the gap: brake and close this interval.
+                control = brake(self.last, c)
+                self.active_goal = state[:2].copy()
             self.buffer.append(control)
             reason = "terminal_feedback"
-        elif self.mode == "adaptive" and c.schedule == "paper" and not update and not self.buffer:
+        elif (self.mode == "adaptive" and c.schedule == "paper" and not update and not self.buffer
+              and not arrived and not (c.continue_on_arrival and self.hold_ticks <= 0)):
             # Eq. 14, corrected to index Nc-1. Never extend the hold past Np.
             if self.hold_ticks <= 0:
                 return stop("horizon_expired")
             self.hold_ticks -= 1
             self.buffer.append(self.held_input.copy())
             reason = "paper_hold"
-        elif update or not self.buffer or invalidated:
-            reason = "initial" if first else ("update" if update else "buffer_expired")
+        elif update or not self.buffer or invalidated or arrived:
+            reason = "initial" if first else ("update" if update else
+                                              ("next_subgoal" if arrived else "buffer_expired"))
             if invalidated:
                 reason = "route_invalidated"
             self.buffer.clear()
-            if routes is None:
+            if routes is None and c.ranked_subgoals and c.schedule == "paper":
+                ranked = [(0., g, state[2], g) for g in
+                          paper_subgoal(state, self.goal, self.active_goal, terrain, c, True, self.penalised)]
+            elif routes is None:
                 target = subgoal(state, self.goal, self.active_goal, terrain, c)
                 ranked = [] if target is None else [(0., target, state[2], target)]
             else:
@@ -1147,6 +1282,8 @@ class Navigator:
                     self.held_input = controls[c.reuse_ticks-1].copy()
                     self.hold_ticks = c.horizon-c.reuse_ticks
                 self.active_goal = target
+                if c.retrace and (not self.departures or norm(self.departures[-1][0]-state[:2]) >= 2*c.tolerance):
+                    self.departures.append((state[:2].copy(), target.copy(), len(self.trail)-1))
                 if routes is not None:
                     relative_goal = np.arctan2(*(self.goal-state[:2])[::-1])
                     relative_target = np.arctan2(*(target-state[:2])[::-1])
@@ -1170,7 +1307,8 @@ class Navigator:
         samples = np.linspace(state[:2], nxt[:2], 5)
         margin = np.min(terrain.margins(samples,np.linspace(state[2],nxt[2],len(samples))))
         record["clearance_m"] = float(margin+c.clearance)
-        lat = abs(control[0]**2*np.tan(control[1])/c.wheelbase)
+        lat = (norm(control[:2])*abs(control[2]) if c.mecanum else
+               abs(control[0]**2*np.tan(control[1])/c.wheelbase))
         if margin < norm(nxt[:2]-state[:2])/8 or lat > c.lateral_accel+1e-5:
             if routes is not None and routes.retreat is not None:
                 return stop("retreat_blocked")
@@ -1186,13 +1324,14 @@ class Navigator:
         return control, record
 
 
-MOVING = ("terminal_feedback", "route_invalidated", "begin_retreat", "backtrack", "decision_reached", "initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
+MOVING = ("next_subgoal", "terminal_feedback", "route_invalidated", "begin_retreat", "backtrack", "decision_reached", "initial", "update", "buffer_expired", "reuse", "goal_braking", "paper_hold")
 
 
 def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
     sim = SyntheticLidar(scene, seed, c)
     nav = Navigator(goal, mode, c)
     state = np.zeros(3) if start_state is None else start_state.copy()
+    assert not (c.mecanum and mode == "pid"), "PID baseline is bicycle only"
     rows = []
     status = "tick_limit"
     previous = state.copy()
@@ -1211,7 +1350,10 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
         start = time.perf_counter()
         u, row = nav.act(scan, sensor, estimate)
         elapsed = 1000*(time.perf_counter()-start)
-        row.update(actual_yaw_end=step(state,u,c)[2] if row["event"] in MOVING else state[2], x=state[0], y=state[1], yaw=state[2], speed=u[0], steer=u[1], compute_ms=elapsed)
+        row.update(actual_yaw_end=step(state,u,c)[2] if row["event"] in MOVING else state[2], x=state[0], y=state[1], yaw=state[2],
+                   speed=float(norm(u[:2])) if c.mecanum else u[0], steer=0. if c.mecanum else u[1], compute_ms=elapsed)
+        if c.mecanum:
+            row.update(vx=u[0], vy=u[1], omega=u[2])
         rows.append(row)
         if row["event"] not in MOVING:
             status = row["event"]
@@ -1249,7 +1391,7 @@ def simulate(scene, mode, seed, ticks, goal, c, start_state=None):
             if key in summary:
                 summary[key] /= ARENA_SCALE
         for r in rows:
-            for key in ("x", "y", "speed", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
+            for key in ("x", "y", "speed", "vx", "vy", "sub_x", "sub_y", "clearance_m", "checkpoint_x",
                         "retreat_pose_margin_m", "retreat_swept_surplus_m", "checkpoint_y", "direct_clear_m", "low_return_m", "preview_x", "preview_y"):
                 if r.get(key) is not None:
                     r[key] /= ARENA_SCALE
