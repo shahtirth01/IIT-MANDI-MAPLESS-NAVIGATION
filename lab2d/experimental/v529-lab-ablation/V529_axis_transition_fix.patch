@@ -1,0 +1,52 @@
+--- a/planner.py
++++ b/planner.py
+@@ -178,7 +178,7 @@
+     return ends[ok][ix]
+ 
+ 
+-def shoot(tree, target, last, yaw_error, cautious=False, retreat=False, robust=False, speed_limit=SPEED, admissible=None, diagnostics=None, axis_only=False, axis_ref=None, yaw_rate=None):
++def shoot(tree, target, last, yaw_error, cautious=False, retreat=False, robust=False, speed_limit=SPEED, admissible=None, diagnostics=None, axis_only=False, axis_ref=None, yaw_rate=None, direction_admissible=None):
+     """Finite shooting NMPC with rate-limited controls and yaw stabilization."""
+     directions = unit(np.arctan2(*target[::-1])+np.deg2rad(
+         [0, -8, 8, -22, 22, -45, 45, -80, 80]))
+@@ -271,6 +271,18 @@
+     for i in order:
+         if not np.isfinite(cost[i]):
+             break
++        # A braking prefix cannot certify a switch to an unobserved axis.
++        # Check the first nonzero control in the intended direction too.
++        if direction_admissible is not None and axis_only:
++            ref = refs[i,:2]
++            rn = norm(ref)
++            if rn > 1e-8:
++                along = u[i,:,:2] @ (ref/rn)
++                cross = u[i,:,0]*ref[1]-u[i,:,1]*ref[0]
++                indices = np.flatnonzero((along>1e-8)&(abs(cross)<1e-8))
++                if not len(indices) or not direction_admissible(u[i,indices[0],:2]):
++                    diag['admissibility_rejected'] += 1
++                    continue
+         if admissible is not None and not admissible(u[i,0]):
+             diag['admissibility_rejected'] += 1
+             continue
+--- a/avoid.py
++++ b/avoid.py
+@@ -257,7 +257,8 @@
+             self.diagnostics['queue_invalidated'] = True
+         plan = shoot(tree,target,self.last,-heading,cautious=True,robust=True,speed_limit=cap,
+                      admissible=admissible,diagnostics=self.diagnostics,axis_only=self.axis_only,
+-                     axis_ref=axis_ref,yaw_rate=yaw_rate)
++                     axis_ref=axis_ref,yaw_rate=yaw_rate,
++                     direction_admissible=lambda v: safe_velocity(v) and safe_velocity(v*[1.,.7]))
+         self.solves += 1
+         self.diagnostics.update(rejection)
+         self.diagnostics['coverage_rejected'] = rejected_coverage[0]
+@@ -268,6 +269,9 @@
+             return self.stop('leading_gap' if rejection['angular_coverage'] else ('brake' if rejection['braking_clearance'] else 'infeasible'))
+         self.queue = list(plan[:N_C])
+         u = self.queue.pop(0)
++        ref = np.asarray(self.diagnostics.get('selected_reference',u))[:2]
++        if self.axis_only and (norm(u[:2])<1e-8 or abs(u[0]*ref[1]-u[1]*ref[0])>1e-8 or u[:2]@ref<0):
++            self.queue = []  # recheck future axis on the next fresh scan
+         self.diagnostics['selected_bearing_deg'] = float(np.degrees(np.arctan2(u[1],u[0])))
+         self.diagnostics['selected_speed_mps'] = float(norm(u[:2]))
+         self.last = u.copy()

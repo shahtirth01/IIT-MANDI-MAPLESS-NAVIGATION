@@ -181,3 +181,17 @@ MentorPiAuto.pyz uses avoid:main. Supersedes the fixed box trial. Both required 
 A frontal hit within 0.31 m of the base origin and within the central +/-0.21 m strip can trigger brake, short reverse, then lateral replanning. Hard proximity and buffered clearance stops take priority. Recovery uses a separate local controller outside the paper. Reverse is commanded at 0.06 m/s until about 0.08 m estimated displacement, sufficient front clearance or 1.4 seconds, with stop before each direction change. It checks the rear swept tube and current angular visibility at every step. The clearer observed side is selected and NMPC tracks a short lateral target before returning to goal tracking. Inadequate clearance, inability to recover or repeated failure stops the run. Fixed heading, no rotation. Travel is command-derived and cannot verify slip or 5 cm clearance.
 
 14 input, adapter, operator-gate and recovery unit tests passed, including no initial obstacle, losing the box, missing rear observations, a new rear obstruction, reverse without clearance gain and right-side selection. No physical run, physical braking or completed detour verified. Existing operator START, freshness, watchdog, 25 second and velocity limits remain.
+
+
+## 2026-12-16 — V5.2.9 and lab ablation archival checkpoint
+
+Archived separately under lab2d/experimental/v529-lab-ablation. Existing Stage 1 and Stage 2 code is unchanged.
+
+| Paper location | Experimental implementation and rationale | Evidence or open question |
+|---|---|---|
+| III-A, Eqs. 5–7 | Retains planar sparse GP and KL trigger; threshold 1.5 remains a commissioning assumption. | Stationary KL reported 4.93–5.49; no calibrated threshold. |
+| III-B, Eqs. 8–10 | Restores alternative axis directions after overrestrictive direction preference; gap veto is an added coverage heuristic, not a paper requirement. Lab ablation logs angular-gap advisories rather than vetoing them, retains measured-obstacle checks and is bounded to an inspected empty lane. | 28/28 fresh stationary proposals on repositioned setup; unknown sectors may hide objects. No clearance proof. |
+| III-C, Eqs. 11–14 | Finite shooting and mecanum rate limits, with separate proposed axis transition patch to prevent braking towards an infeasible target axis. IMU heading correction and independent relay/watchdog are engineering additions. | V5.2.9 exhibited lateral stop-start cycling and heading drift; patch validated only in stationary replay. Real braking and lateral speed calibration remain open. |
+| IV–V, experimental validation | Command-derived raw odometry, limited supervised trials, no independent wheel displacement measurement. | Ablation estimated 0.351 m in 4.01 s but operator observed zero motion despite GUARD_ACTIVE; false goal detection. Motor execution chain unresolved. No physical navigation success claimed. |
+
+See the checkpoint README for observed logs, provenance and next diagnostic. This commit archives artifacts without modifying their bytes or deploying them.
