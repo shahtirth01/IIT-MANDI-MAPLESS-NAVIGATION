@@ -1,8 +1,8 @@
 """Approximate two-box layout sweep, not raw hardware replay."""
 from pathlib import Path
-import sys,json,argparse,contextlib
+import sys,json,argparse,contextlib,os
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'stage2b_reversal_v2'/'MentorPiStage2BReversalV2.pyz'))
+sys.path.insert(0,os.environ.get('MENTORPI_TEST_ARCHIVE',str(ROOT/'stage2b_reversal_v2'/'MentorPiStage2BReversalV2.pyz')))
 import avoid,route,robot,planner,nmpc,route_guard
 sys.path.insert(0,str(ROOT/'stage2b'/'tests'))
 from scenarios import run,SCENARIOS

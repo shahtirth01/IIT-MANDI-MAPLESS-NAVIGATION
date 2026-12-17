@@ -2,6 +2,9 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 import ast, hashlib, subprocess, sys
+if len(sys.argv)>2 or (len(sys.argv)==2 and sys.argv[1]!="--base-weights"):
+    raise SystemExit("Usage: build.py [--base-weights]")
+base_weights="--base-weights" in sys.argv
 ROOT=Path(__file__).resolve().parent
 BASE=ROOT.parent
 subprocess.run([sys.executable,str(BASE/'build.py'),'--verify'],check=True)
@@ -20,11 +23,11 @@ if hashlib.sha256(reversal_parent.read_bytes()).hexdigest()!='b40c6097420abde797
 with ZipFile(reversal_parent) as z:
     for name,path in files.items():
         if z.read(name)!=path.read_bytes():raise SystemExit(f'Reversal parent source mismatch: {name}')
-files.update({p.name:p for p in (ROOT/'overrides').glob('*.py')})
+files.update({p.name:p for p in (ROOT/'overrides').glob('*.py') if not (base_weights and p.name=='nmpc.py')})
 files['PAPER_DIFFERENCES.md']=ROOT/'PAPER_DIFFERENCES.md'
 for name,path in files.items():
     if name.endswith('.py'): ast.parse(path.read_text(),feature_version=(3,10))
-out=ROOT/'MentorPiStage2BReversalV2.pyz'
+out=ROOT/('MentorPiStage2BReversalV2BaseWeights.pyz' if base_weights else 'MentorPiStage2BReversalV2.pyz')
 with ZipFile(out,'w',compression=ZIP_DEFLATED) as z:
     for name,path in sorted(files.items()):
         entry=ZipInfo(name,date_time=(2026,12,17,0,0,0));entry.compress_type=ZIP_DEFLATED

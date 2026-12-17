@@ -1,10 +1,10 @@
 """Offline reconstruction of the reported zero-crossing, not raw sensor replay."""
 from pathlib import Path
-import sys
+import sys,os
 from unittest.mock import patch
 import numpy as np
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'stage2b_reversal_v2'/'MentorPiStage2BReversalV2.pyz'))
+sys.path.insert(0,os.environ.get('MENTORPI_TEST_ARCHIVE',str(ROOT/'stage2b_reversal_v2'/'MentorPiStage2BReversalV2.pyz')))
 sys.path.insert(1,str(ROOT/'stage2b'/'tests'))
 import route
 from route import Route

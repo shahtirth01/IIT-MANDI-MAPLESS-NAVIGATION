@@ -21,3 +21,5 @@ See [Stage 2B experimental implementation notes](mentorpi/stage2b/PAPER_DIFFEREN
 ## Stage 2B reversal V2 (separate tuning experiment)
 
 [Visibility reversal and tracking-weight notes](mentorpi/stage2b_reversal_v2/PAPER_DIFFERENCES.md) document the bounded visibility-invalidation transition, diagnostic-only cached lookahead, fresh feasibility checks, and doubled subgoal tracking weights. The doubled-weight profile regressed in five synthetic multi-obstacle cases; it is not recommended for powered trials. Prior artifacts and safety constraints are unchanged.
+
+The controlled ablation retained the original weights in a second archive (same visibility-reversal logic), passing all 51 acceptance cases. Running-position-only doubling reached 38/39 expected goals and all 12 required stops; one travel-limit stop remained. See the linked detailed comparison. 

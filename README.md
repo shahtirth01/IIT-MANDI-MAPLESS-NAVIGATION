@@ -51,3 +51,5 @@ Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dha
 [Stage 2B reversal follow-up](mentorpi/stage2b_reversal/) is a separate experimental candidate for the observed slew-rate zero crossing; the prior Stage 2B package remains intact.
 
 [Stage 2B reversal V2](mentorpi/stage2b_reversal_v2/) extends the qualified transition and tests doubled NMPC subgoal tracking costs. **Dry-route only**: offline results identify five previously successful goal cases that now safely stop.
+
+The same V2 transition fix is also packaged with the original cost weights: `MentorPiStage2BReversalV2BaseWeights.pyz` passed the offline acceptance matrix (39 expected goal arrivals and 12 protective stops), and is preferred for the next stationary preview. Both profiles still require real-robot validation.
