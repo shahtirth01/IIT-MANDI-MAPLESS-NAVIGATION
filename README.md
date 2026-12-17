@@ -55,3 +55,5 @@ Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dha
 The same V2 transition fix is also packaged with the original cost weights: `MentorPiStage2BReversalV2BaseWeights.pyz` passed the offline acceptance matrix (39 expected goal arrivals and 12 protective stops), and is preferred for the next stationary preview. Both profiles still require real-robot validation.
 
 [Stage 2B resilience experiment](mentorpi/stage2b_resilient/) addresses low-positive motion discrepancy, qualified shorter subgoals, alternate NMPC target and observed outer-side congestion. All hard guards are retained; terminal-only weight doubling was selected by offline comparison.
+
+[Stage 2B side-commitment experiment](mentorpi/stage2b_commitment/) addresses the reported repeated side changes and second verified zero-crossing. Offline candidate, with unchanged collision and emergency-stop protections; real robot performance is unverified.

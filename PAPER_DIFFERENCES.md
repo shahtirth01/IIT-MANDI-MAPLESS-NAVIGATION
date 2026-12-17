@@ -27,3 +27,7 @@ The controlled ablation retained the original weights in a second archive (same 
 ## Stage 2B resilience experiment
 
 [Resilience notes](mentorpi/stage2b_resilient/PAPER_DIFFERENCES.md) compare bounded stopped motion re-verification, secondary qualified GP-sector searches, an observed-side congestion penalty, and one alternate constrained NMPC solve. Terminal-only subgoal pose-error doubling is preferred to running-only doubling in the tested scenarios. These are offline experiments, not a general hardware safety or convergence claim.
+
+## Stage 2B side-commitment experiment
+
+[Side-commitment notes](mentorpi/stage2b_commitment/PAPER_DIFFERENCES.md) document a soft side-switch cost and bounded, freshly verified yaw zero-crossing holds after the reported multi-obstacle failure. The original safety limits and terminal-only doubled cost are retained. Offline: 51/51 ordinary cases, six approximate two-box goals, eight of nine stress goals; actual robot validation is still pending. The failed high-noise stress case still stops safely.
