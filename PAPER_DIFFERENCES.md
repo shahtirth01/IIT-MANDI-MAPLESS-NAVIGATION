@@ -13,3 +13,7 @@ The [simulation record](simulation/PAPER_DIFFERENCES.md) covers terrain generati
 ## Stage 2B experimental branch
 
 See [Stage 2B experimental implementation notes](mentorpi/stage2b/PAPER_DIFFERENCES.md) for localized KL updates, raw subgoal invalidation, direct-path reopening, prior-command stopping-corridor protection, forward-only goal-region approach, bounded goal-blocking retries and the finite experimental runtime. The frozen Align files remain unchanged. Results are offline synthetic/mocked tests only; this is not evidence of multi-obstacle hardware performance.
+
+## Stage 2B reversal follow-up (separate experiment)
+
+[Reversal transition notes](mentorpi/stage2b_reversal/PAPER_DIFFERENCES.md) document observed `target_blocked` and `no_progress` during a stationary-box hardware trial, the reconstructed NMPC yaw-rate zero-crossing, and a one-time bounded settled zero-command hold followed by fresh replanning. No general no-progress recovery or relaxation of protection is introduced. The prior Stage 2B and Align artifacts remain unchanged.

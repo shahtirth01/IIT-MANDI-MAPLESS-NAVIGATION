@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+unset PYTHONOPTIMIZE
+python3 build.py
+python3 tests/test_reversal.py
+python3 tests/test_lab_layouts.py --output lab_layout_results.json
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/matrix/mentorpi/stage2b/tests" "$work/regression"
+cp ../stage2b/tests/*.py "$work/matrix/mentorpi/stage2b/tests/"
+cp MentorPiStage2BReversal.pyz "$work/matrix/mentorpi/stage2b/MentorPiStage2B.pyz"
+cp -r ../tests "$work/regression/tests"
+cp MentorPiStage2BReversal.pyz "$work/regression/MentorPiAlign.pyz"
+(
+ cd "$work/regression"
+ for suite in test_sync test_yaw relay_test adapter_test test_overlap test_rejection test_routes; do
+    python3 "tests/$suite.py"
+ done
+)
+python3 "$work/matrix/mentorpi/stage2b/tests/run_matrix.py" --output matrix_results.json
