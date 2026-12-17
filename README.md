@@ -43,3 +43,7 @@ The original top-level simulator files now live together in `simulation/`. Run o
 ## Research reference
 
 Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar, *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment*. The planar lab controller adapts the method for a flat floor and a 2D laser scanner.
+
+## Stage 2B (experimental branch only)
+
+[Stage 2B multi-obstacle development](mentorpi/stage2b/) contains the separate `MentorPiStage2B.pyz`, explicit experimental source overlays, offline regression and scenario tests, and [paper differences](mentorpi/stage2b/PAPER_DIFFERENCES.md). This is not a new hardware result; Align remains the single-obstacle hardware baseline.
