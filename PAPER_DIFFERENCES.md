@@ -23,3 +23,7 @@ See [Stage 2B experimental implementation notes](mentorpi/stage2b/PAPER_DIFFEREN
 [Visibility reversal and tracking-weight notes](mentorpi/stage2b_reversal_v2/PAPER_DIFFERENCES.md) document the bounded visibility-invalidation transition, diagnostic-only cached lookahead, fresh feasibility checks, and doubled subgoal tracking weights. The doubled-weight profile regressed in five synthetic multi-obstacle cases; it is not recommended for powered trials. Prior artifacts and safety constraints are unchanged.
 
 The controlled ablation retained the original weights in a second archive (same visibility-reversal logic), passing all 51 acceptance cases. Running-position-only doubling reached 38/39 expected goals and all 12 required stops; one travel-limit stop remained. See the linked detailed comparison. 
+
+## Stage 2B resilience experiment
+
+[Resilience notes](mentorpi/stage2b_resilient/PAPER_DIFFERENCES.md) compare bounded stopped motion re-verification, secondary qualified GP-sector searches, an observed-side congestion penalty, and one alternate constrained NMPC solve. Terminal-only subgoal pose-error doubling is preferred to running-only doubling in the tested scenarios. These are offline experiments, not a general hardware safety or convergence claim.
