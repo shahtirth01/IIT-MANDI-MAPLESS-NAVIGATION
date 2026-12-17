@@ -2,3 +2,11 @@ __pycache__/
 .venv/
 runs/
 *.py[cod]
+*.log
+.pytest_cache/
+.mypy_cache/
+.DS_Store
+mentorpi/build/
+mentorpi/*.pyz
+!mentorpi/MentorPiAlign.pyz
+mentorpi/*_tests.zip
