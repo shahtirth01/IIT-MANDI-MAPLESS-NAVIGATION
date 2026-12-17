@@ -17,3 +17,7 @@ See [Stage 2B experimental implementation notes](mentorpi/stage2b/PAPER_DIFFEREN
 ## Stage 2B reversal follow-up (separate experiment)
 
 [Reversal transition notes](mentorpi/stage2b_reversal/PAPER_DIFFERENCES.md) document observed `target_blocked` and `no_progress` during a stationary-box hardware trial, the reconstructed NMPC yaw-rate zero-crossing, and a one-time bounded settled zero-command hold followed by fresh replanning. No general no-progress recovery or relaxation of protection is introduced. The prior Stage 2B and Align artifacts remain unchanged.
+
+## Stage 2B reversal V2 (separate tuning experiment)
+
+[Visibility reversal and tracking-weight notes](mentorpi/stage2b_reversal_v2/PAPER_DIFFERENCES.md) document the bounded visibility-invalidation transition, diagnostic-only cached lookahead, fresh feasibility checks, and doubled subgoal tracking weights. The doubled-weight profile regressed in five synthetic multi-obstacle cases; it is not recommended for powered trials. Prior artifacts and safety constraints are unchanged.

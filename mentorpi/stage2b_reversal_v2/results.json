@@ -1,0 +1,8245 @@
+{
+  "metadata": {
+    "profile": "double running and terminal error weights",
+    "focused_transition": "passed: raw target blockage and visibility invalidation at reused-cache end, qualification and protection cases",
+    "inherited_suites": "7/7 passed",
+    "note": "Synthetic/mocked tests, not hardware scan replay. Five expected goal runs regressed, use dry-route only."
+  },
+  "matrix": {
+    "results": [
+      {
+        "name": "clear_140",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.363,
+          -0.0007
+        ],
+        "estimate": [
+          1.3631,
+          -0.0007
+        ],
+        "goal_error_m": 0.037,
+        "min_center_m": 10.0,
+        "travel_m": 1.363,
+        "max_heading_deg": 1.78,
+        "tracking_s": 12.4,
+        "solves": 77,
+        "reused": 49,
+        "gp_updates": 48,
+        "switches": 0,
+        "yaw_reversals": 1,
+        "p95_ms": 23.64,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "cached_plan_invalid": 6
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 122,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_140",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3611,
+          -0.0004
+        ],
+        "estimate": [
+          1.3612,
+          -0.0002
+        ],
+        "goal_error_m": 0.0389,
+        "min_center_m": 10.0,
+        "travel_m": 1.361,
+        "max_heading_deg": 0.94,
+        "tracking_s": 12.5,
+        "solves": 77,
+        "reused": 50,
+        "gp_updates": 47,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 16.82,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "cached_plan_invalid": 7
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 123,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_140",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3624,
+          -0.0013
+        ],
+        "estimate": [
+          1.3625,
+          -0.0011
+        ],
+        "goal_error_m": 0.0376,
+        "min_center_m": 10.0,
+        "travel_m": 1.362,
+        "max_heading_deg": 2.22,
+        "tracking_s": 12.3,
+        "solves": 78,
+        "reused": 47,
+        "gp_updates": 50,
+        "switches": 0,
+        "yaw_reversals": 1,
+        "p95_ms": 17.88,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "cached_plan_invalid": 6
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 121,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "single_140",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3767,
+          0.0297
+        ],
+        "estimate": [
+          1.3768,
+          0.0296
+        ],
+        "goal_error_m": 0.0378,
+        "min_center_m": 0.3105,
+        "travel_m": 1.845,
+        "max_heading_deg": 66.86,
+        "tracking_s": 21.6,
+        "solves": 217,
+        "reused": 0,
+        "gp_updates": 216,
+        "switches": 10,
+        "yaw_reversals": 1,
+        "p95_ms": 25.74,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 3,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 214,
+          "hold_replan:no_feasible_subgoal": 1,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.38,
+              0.564
+            ]
+          ],
+          [
+            65,
+            [
+              0.338,
+              0.404
+            ]
+          ],
+          [
+            92,
+            [
+              0.295,
+              0.517
+            ]
+          ],
+          [
+            121,
+            [
+              0.368,
+              0.615
+            ]
+          ],
+          [
+            132,
+            [
+              0.432,
+              0.495
+            ]
+          ],
+          [
+            134,
+            [
+              0.326,
+              0.557
+            ]
+          ],
+          [
+            135,
+            [
+              0.445,
+              0.499
+            ]
+          ],
+          [
+            136,
+            [
+              0.33,
+              0.568
+            ]
+          ],
+          [
+            137,
+            [
+              0.563,
+              0.601
+            ]
+          ],
+          [
+            144,
+            [
+              0.871,
+              0.645
+            ]
+          ],
+          [
+            153,
+            [
+              1.001,
+              0.47
+            ]
+          ],
+          [
+            164,
+            [
+              1.11,
+              0.396
+            ]
+          ],
+          [
+            171,
+            [
+              1.179,
+              0.28
+            ]
+          ],
+          [
+            176,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "single_140",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3823,
+          0.0329
+        ],
+        "estimate": [
+          1.382,
+          0.0332
+        ],
+        "goal_error_m": 0.0373,
+        "min_center_m": 0.3121,
+        "travel_m": 1.929,
+        "max_heading_deg": 67.96,
+        "tracking_s": 19.6,
+        "solves": 193,
+        "reused": 5,
+        "gp_updates": 192,
+        "switches": 11,
+        "yaw_reversals": 1,
+        "p95_ms": 57.12,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 4,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 194,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.38,
+              -0.564
+            ]
+          ],
+          [
+            52,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              0.579
+            ]
+          ],
+          [
+            65,
+            [
+              0.338,
+              0.404
+            ]
+          ],
+          [
+            91,
+            [
+              0.289,
+              0.514
+            ]
+          ],
+          [
+            107,
+            [
+              0.363,
+              0.612
+            ]
+          ],
+          [
+            108,
+            [
+              0.379,
+              0.459
+            ]
+          ],
+          [
+            109,
+            [
+              0.369,
+              0.627
+            ]
+          ],
+          [
+            116,
+            [
+              0.425,
+              0.488
+            ]
+          ],
+          [
+            117,
+            [
+              0.306,
+              0.548
+            ]
+          ],
+          [
+            120,
+            [
+              0.439,
+              0.506
+            ]
+          ],
+          [
+            124,
+            [
+              0.574,
+              0.611
+            ]
+          ],
+          [
+            130,
+            [
+              0.885,
+              0.632
+            ]
+          ],
+          [
+            135,
+            [
+              0.967,
+              0.517
+            ]
+          ],
+          [
+            144,
+            [
+              1.048,
+              0.416
+            ]
+          ],
+          [
+            152,
+            [
+              1.128,
+              0.309
+            ]
+          ],
+          [
+            158,
+            [
+              1.4,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "single_140",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3809,
+          0.0331
+        ],
+        "estimate": [
+          1.3809,
+          0.0334
+        ],
+        "goal_error_m": 0.0383,
+        "min_center_m": 0.3137,
+        "travel_m": 1.903,
+        "max_heading_deg": 67.24,
+        "tracking_s": 19.3,
+        "solves": 192,
+        "reused": 3,
+        "gp_updates": 190,
+        "switches": 7,
+        "yaw_reversals": 1,
+        "p95_ms": 62.56,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 193,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.38,
+              0.564
+            ]
+          ],
+          [
+            64,
+            [
+              0.244,
+              0.294
+            ]
+          ],
+          [
+            65,
+            [
+              0.338,
+              0.404
+            ]
+          ],
+          [
+            90,
+            [
+              0.29,
+              0.516
+            ]
+          ],
+          [
+            106,
+            [
+              0.358,
+              0.619
+            ]
+          ],
+          [
+            111,
+            [
+              0.408,
+              0.484
+            ]
+          ],
+          [
+            120,
+            [
+              0.581,
+              0.61
+            ]
+          ],
+          [
+            123,
+            [
+              0.856,
+              0.646
+            ]
+          ],
+          [
+            130,
+            [
+              0.967,
+              0.505
+            ]
+          ],
+          [
+            138,
+            [
+              1.043,
+              0.412
+            ]
+          ],
+          [
+            147,
+            [
+              1.133,
+              0.31
+            ]
+          ],
+          [
+            153,
+            [
+              1.177,
+              0.198
+            ]
+          ],
+          [
+            154,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6629,
+          0.0018
+        ],
+        "estimate": [
+          1.6629,
+          0.0016
+        ],
+        "goal_error_m": 0.0371,
+        "min_center_m": 10.0,
+        "travel_m": 1.663,
+        "max_heading_deg": 1.76,
+        "tracking_s": 13.2,
+        "solves": 96,
+        "reused": 38,
+        "gp_updates": 76,
+        "switches": 0,
+        "yaw_reversals": 3,
+        "p95_ms": 28.57,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 131,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6608,
+          0.0034
+        ],
+        "estimate": [
+          1.661,
+          0.0037
+        ],
+        "goal_error_m": 0.0393,
+        "min_center_m": 10.0,
+        "travel_m": 1.661,
+        "max_heading_deg": 3.27,
+        "tracking_s": 13.0,
+        "solves": 93,
+        "reused": 39,
+        "gp_updates": 73,
+        "switches": 0,
+        "yaw_reversals": 1,
+        "p95_ms": 23.58,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 128,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6635,
+          0.0015
+        ],
+        "estimate": [
+          1.6635,
+          0.0019
+        ],
+        "goal_error_m": 0.0366,
+        "min_center_m": 10.0,
+        "travel_m": 1.664,
+        "max_heading_deg": 2.42,
+        "tracking_s": 13.3,
+        "solves": 96,
+        "reused": 39,
+        "gp_updates": 76,
+        "switches": 0,
+        "yaw_reversals": 3,
+        "p95_ms": 17.99,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "cached_plan_invalid": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 132,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9607,
+          0.001
+        ],
+        "estimate": [
+          1.9606,
+          0.0008
+        ],
+        "goal_error_m": 0.0393,
+        "min_center_m": 10.0,
+        "travel_m": 1.961,
+        "max_heading_deg": 1.54,
+        "tracking_s": 15.3,
+        "solves": 120,
+        "reused": 35,
+        "gp_updates": 101,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 34.53,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 150,
+          "hold_replan:no_feasible_control": 3,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9608,
+          -0.0001
+        ],
+        "estimate": [
+          1.961,
+          0.0002
+        ],
+        "goal_error_m": 0.0392,
+        "min_center_m": 10.0,
+        "travel_m": 1.961,
+        "max_heading_deg": 0.91,
+        "tracking_s": 15.3,
+        "solves": 120,
+        "reused": 35,
+        "gp_updates": 101,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 16.28,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 150,
+          "hold_replan:no_feasible_control": 3,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "clear_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9647,
+          0.0006
+        ],
+        "estimate": [
+          1.9649,
+          0.0008
+        ],
+        "goal_error_m": 0.0353,
+        "min_center_m": 10.0,
+        "travel_m": 1.965,
+        "max_heading_deg": 2.2,
+        "tracking_s": 15.7,
+        "solves": 125,
+        "reused": 34,
+        "gp_updates": 107,
+        "switches": 0,
+        "yaw_reversals": 3,
+        "p95_ms": 15.8,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 154,
+          "hold_replan:no_feasible_control": 3,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_200",
+        "seed": 0,
+        "stop": "no_progress",
+        "goal": 2.0,
+        "actual": [
+          0.2211,
+          -0.1727
+        ],
+        "estimate": [
+          0.2211,
+          -0.1726
+        ],
+        "goal_error_m": 1.7873,
+        "min_center_m": 0.3076,
+        "travel_m": 0.314,
+        "max_heading_deg": 68.32,
+        "tracking_s": 12.4,
+        "solves": 123,
+        "reused": 0,
+        "gp_updates": 125,
+        "switches": 14,
+        "yaw_reversals": 2,
+        "p95_ms": 16.06,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 9
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 117,
+          "hold_replan:no_feasible_control": 3,
+          "hold_replan:no_feasible_subgoal": 4,
+          "no_progress": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            71,
+            [
+              0.466,
+              -0.595
+            ]
+          ],
+          [
+            72,
+            [
+              0.342,
+              -0.415
+            ]
+          ],
+          [
+            85,
+            [
+              0.445,
+              -0.641
+            ]
+          ],
+          [
+            86,
+            [
+              0.278,
+              -0.474
+            ]
+          ],
+          [
+            87,
+            [
+              0.438,
+              -0.649
+            ]
+          ],
+          [
+            88,
+            [
+              0.28,
+              -0.481
+            ]
+          ],
+          [
+            145,
+            [
+              0.373,
+              -0.571
+            ]
+          ],
+          [
+            146,
+            [
+              0.28,
+              -0.456
+            ]
+          ],
+          [
+            147,
+            [
+              0.371,
+              -0.576
+            ]
+          ],
+          [
+            149,
+            [
+              0.28,
+              -0.462
+            ]
+          ],
+          [
+            158,
+            [
+              0.383,
+              -0.587
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9889,
+          -0.0366
+        ],
+        "estimate": [
+          1.9889,
+          -0.0364
+        ],
+        "goal_error_m": 0.0382,
+        "min_center_m": 0.3091,
+        "travel_m": 2.571,
+        "max_heading_deg": 71.96,
+        "tracking_s": 27.5,
+        "solves": 268,
+        "reused": 8,
+        "gp_updates": 267,
+        "switches": 14,
+        "yaw_reversals": 5,
+        "p95_ms": 17.6,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 4,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 270,
+          "hold_replan:no_feasible_subgoal": 1,
+          "hold_replan:no_feasible_control": 4,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              -0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              -0.579
+            ]
+          ],
+          [
+            68,
+            [
+              0.342,
+              -0.41
+            ]
+          ],
+          [
+            83,
+            [
+              0.463,
+              -0.645
+            ]
+          ],
+          [
+            84,
+            [
+              0.291,
+              -0.481
+            ]
+          ],
+          [
+            136,
+            [
+              0.324,
+              -0.598
+            ]
+          ],
+          [
+            164,
+            [
+              0.428,
+              -0.494
+            ]
+          ],
+          [
+            166,
+            [
+              0.319,
+              -0.556
+            ]
+          ],
+          [
+            168,
+            [
+              0.44,
+              -0.502
+            ]
+          ],
+          [
+            169,
+            [
+              0.537,
+              -0.609
+            ]
+          ],
+          [
+            179,
+            [
+              0.701,
+              -0.515
+            ]
+          ],
+          [
+            181,
+            [
+              0.922,
+              -0.592
+            ]
+          ],
+          [
+            192,
+            [
+              1.047,
+              -0.534
+            ]
+          ],
+          [
+            200,
+            [
+              1.17,
+              -0.525
+            ]
+          ],
+          [
+            207,
+            [
+              1.294,
+              -0.502
+            ]
+          ],
+          [
+            214,
+            [
+              1.44,
+              -0.614
+            ]
+          ],
+          [
+            220,
+            [
+              1.551,
+              -0.5
+            ]
+          ],
+          [
+            226,
+            [
+              1.662,
+              -0.444
+            ]
+          ],
+          [
+            233,
+            [
+              1.774,
+              -0.339
+            ]
+          ],
+          [
+            240,
+            [
+              1.898,
+              -0.299
+            ]
+          ],
+          [
+            245,
+            [
+              1.911,
+              -0.154
+            ]
+          ],
+          [
+            247,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.982,
+          -0.0341
+        ],
+        "estimate": [
+          1.982,
+          -0.0338
+        ],
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.3067,
+        "travel_m": 2.5,
+        "max_heading_deg": 72.73,
+        "tracking_s": 38.0,
+        "solves": 334,
+        "reused": 5,
+        "gp_updates": 375,
+        "switches": 20,
+        "yaw_reversals": 5,
+        "p95_ms": 18.46,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 31,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 328,
+          "hold_replan:no_feasible_control": 9,
+          "hold_replan:no_feasible_subgoal": 43,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            74,
+            [
+              0.349,
+              -0.417
+            ]
+          ],
+          [
+            85,
+            [
+              0.444,
+              -0.642
+            ]
+          ],
+          [
+            87,
+            [
+              0.274,
+              -0.486
+            ]
+          ],
+          [
+            136,
+            [
+              0.363,
+              -0.568
+            ]
+          ],
+          [
+            146,
+            [
+              0.282,
+              -0.463
+            ]
+          ],
+          [
+            147,
+            [
+              0.374,
+              -0.582
+            ]
+          ],
+          [
+            149,
+            [
+              0.281,
+              -0.469
+            ]
+          ],
+          [
+            151,
+            [
+              0.385,
+              -0.585
+            ]
+          ],
+          [
+            152,
+            [
+              0.289,
+              -0.469
+            ]
+          ],
+          [
+            160,
+            [
+              0.341,
+              -0.613
+            ]
+          ],
+          [
+            244,
+            [
+              0.462,
+              -0.616
+            ]
+          ],
+          [
+            256,
+            [
+              0.307,
+              -0.549
+            ]
+          ],
+          [
+            257,
+            [
+              0.43,
+              -0.496
+            ]
+          ],
+          [
+            258,
+            [
+              0.31,
+              -0.555
+            ]
+          ],
+          [
+            259,
+            [
+              0.529,
+              -0.605
+            ]
+          ],
+          [
+            273,
+            [
+              0.927,
+              -0.585
+            ]
+          ],
+          [
+            275,
+            [
+              0.733,
+              -0.525
+            ]
+          ],
+          [
+            276,
+            [
+              0.967,
+              -0.543
+            ]
+          ],
+          [
+            286,
+            [
+              1.068,
+              -0.474
+            ]
+          ],
+          [
+            297,
+            [
+              1.2,
+              -0.493
+            ]
+          ],
+          [
+            302,
+            [
+              1.25,
+              -0.603
+            ]
+          ],
+          [
+            311,
+            [
+              1.372,
+              -0.583
+            ]
+          ],
+          [
+            318,
+            [
+              1.503,
+              -0.566
+            ]
+          ],
+          [
+            324,
+            [
+              1.62,
+              -0.477
+            ]
+          ],
+          [
+            330,
+            [
+              1.723,
+              -0.401
+            ]
+          ],
+          [
+            337,
+            [
+              1.84,
+              -0.355
+            ]
+          ],
+          [
+            343,
+            [
+              1.91,
+              -0.252
+            ]
+          ],
+          [
+            347,
+            [
+              1.896,
+              -0.119
+            ]
+          ],
+          [
+            348,
+            [
+              2.0,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.985,
+          0.0354
+        ],
+        "estimate": [
+          1.985,
+          0.0349
+        ],
+        "goal_error_m": 0.0384,
+        "min_center_m": 0.3148,
+        "travel_m": 2.51,
+        "max_heading_deg": 67.4,
+        "tracking_s": 22.6,
+        "solves": 228,
+        "reused": 0,
+        "gp_updates": 226,
+        "switches": 10,
+        "yaw_reversals": 4,
+        "p95_ms": 17.67,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 222,
+          "hold_replan:no_feasible_control": 4,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              0.455
+            ]
+          ],
+          [
+            58,
+            [
+              0.441,
+              0.561
+            ]
+          ],
+          [
+            85,
+            [
+              0.543,
+              0.638
+            ]
+          ],
+          [
+            87,
+            [
+              0.401,
+              0.486
+            ]
+          ],
+          [
+            103,
+            [
+              0.474,
+              0.589
+            ]
+          ],
+          [
+            106,
+            [
+              0.6,
+              0.521
+            ]
+          ],
+          [
+            107,
+            [
+              0.795,
+              0.643
+            ]
+          ],
+          [
+            108,
+            [
+              0.618,
+              0.524
+            ]
+          ],
+          [
+            110,
+            [
+              0.823,
+              0.644
+            ]
+          ],
+          [
+            112,
+            [
+              0.64,
+              0.547
+            ]
+          ],
+          [
+            113,
+            [
+              0.908,
+              0.553
+            ]
+          ],
+          [
+            121,
+            [
+              1.01,
+              0.472
+            ]
+          ],
+          [
+            127,
+            [
+              1.04,
+              0.592
+            ]
+          ],
+          [
+            133,
+            [
+              1.135,
+              0.508
+            ]
+          ],
+          [
+            141,
+            [
+              1.264,
+              0.518
+            ]
+          ],
+          [
+            142,
+            [
+              1.058,
+              0.542
+            ]
+          ],
+          [
+            143,
+            [
+              1.28,
+              0.647
+            ]
+          ],
+          [
+            149,
+            [
+              1.406,
+              0.631
+            ]
+          ],
+          [
+            154,
+            [
+              1.515,
+              0.546
+            ]
+          ],
+          [
+            161,
+            [
+              1.645,
+              0.5
+            ]
+          ],
+          [
+            171,
+            [
+              1.768,
+              0.491
+            ]
+          ],
+          [
+            178,
+            [
+              1.844,
+              0.391
+            ]
+          ],
+          [
+            184,
+            [
+              1.899,
+              0.273
+            ]
+          ],
+          [
+            190,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9748,
+          0.0292
+        ],
+        "estimate": [
+          1.975,
+          0.0294
+        ],
+        "goal_error_m": 0.0386,
+        "min_center_m": 0.3127,
+        "travel_m": 2.416,
+        "max_heading_deg": 58.4,
+        "tracking_s": 25.1,
+        "solves": 250,
+        "reused": 3,
+        "gp_updates": 248,
+        "switches": 16,
+        "yaw_reversals": 4,
+        "p95_ms": 19.22,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 3,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 250,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              0.455
+            ]
+          ],
+          [
+            58,
+            [
+              0.441,
+              0.561
+            ]
+          ],
+          [
+            72,
+            [
+              0.559,
+              0.536
+            ]
+          ],
+          [
+            76,
+            [
+              0.458,
+              0.616
+            ]
+          ],
+          [
+            78,
+            [
+              0.571,
+              0.551
+            ]
+          ],
+          [
+            79,
+            [
+              0.46,
+              0.634
+            ]
+          ],
+          [
+            81,
+            [
+              0.571,
+              0.577
+            ]
+          ],
+          [
+            88,
+            [
+              0.399,
+              0.493
+            ]
+          ],
+          [
+            102,
+            [
+              0.541,
+              0.529
+            ]
+          ],
+          [
+            109,
+            [
+              0.81,
+              0.644
+            ]
+          ],
+          [
+            110,
+            [
+              0.588,
+              0.573
+            ]
+          ],
+          [
+            114,
+            [
+              0.909,
+              0.557
+            ]
+          ],
+          [
+            123,
+            [
+              1.012,
+              0.492
+            ]
+          ],
+          [
+            128,
+            [
+              1.032,
+              0.62
+            ]
+          ],
+          [
+            136,
+            [
+              1.162,
+              0.622
+            ]
+          ],
+          [
+            142,
+            [
+              1.296,
+              0.521
+            ]
+          ],
+          [
+            143,
+            [
+              1.092,
+              0.555
+            ]
+          ],
+          [
+            144,
+            [
+              1.334,
+              0.524
+            ]
+          ],
+          [
+            145,
+            [
+              1.131,
+              0.56
+            ]
+          ],
+          [
+            146,
+            [
+              1.361,
+              0.644
+            ]
+          ],
+          [
+            152,
+            [
+              1.486,
+              0.616
+            ]
+          ],
+          [
+            156,
+            [
+              1.57,
+              0.524
+            ]
+          ],
+          [
+            164,
+            [
+              1.667,
+              0.601
+            ]
+          ],
+          [
+            173,
+            [
+              1.762,
+              0.516
+            ]
+          ],
+          [
+            182,
+            [
+              1.844,
+              0.419
+            ]
+          ],
+          [
+            193,
+            [
+              1.756,
+              0.549
+            ]
+          ],
+          [
+            197,
+            [
+              1.776,
+              0.42
+            ]
+          ],
+          [
+            208,
+            [
+              1.849,
+              0.317
+            ]
+          ],
+          [
+            219,
+            [
+              1.886,
+              0.187
+            ]
+          ],
+          [
+            220,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9776,
+          0.0307
+        ],
+        "estimate": [
+          1.9774,
+          0.031
+        ],
+        "goal_error_m": 0.038,
+        "min_center_m": 0.3118,
+        "travel_m": 2.408,
+        "max_heading_deg": 57.71,
+        "tracking_s": 25.4,
+        "solves": 253,
+        "reused": 3,
+        "gp_updates": 251,
+        "switches": 22,
+        "yaw_reversals": 2,
+        "p95_ms": 22.93,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 6,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 253,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              0.455
+            ]
+          ],
+          [
+            58,
+            [
+              0.44,
+              0.561
+            ]
+          ],
+          [
+            81,
+            [
+              0.567,
+              0.568
+            ]
+          ],
+          [
+            90,
+            [
+              0.394,
+              0.506
+            ]
+          ],
+          [
+            106,
+            [
+              0.547,
+              0.527
+            ]
+          ],
+          [
+            107,
+            [
+              0.469,
+              0.419
+            ]
+          ],
+          [
+            108,
+            [
+              0.555,
+              0.54
+            ]
+          ],
+          [
+            110,
+            [
+              0.481,
+              0.436
+            ]
+          ],
+          [
+            111,
+            [
+              0.58,
+              0.546
+            ]
+          ],
+          [
+            114,
+            [
+              0.821,
+              0.641
+            ]
+          ],
+          [
+            116,
+            [
+              0.601,
+              0.58
+            ]
+          ],
+          [
+            118,
+            [
+              0.902,
+              0.568
+            ]
+          ],
+          [
+            123,
+            [
+              0.983,
+              0.471
+            ]
+          ],
+          [
+            135,
+            [
+              1.07,
+              0.627
+            ]
+          ],
+          [
+            142,
+            [
+              1.194,
+              0.621
+            ]
+          ],
+          [
+            146,
+            [
+              1.287,
+              0.53
+            ]
+          ],
+          [
+            147,
+            [
+              1.083,
+              0.557
+            ]
+          ],
+          [
+            148,
+            [
+              1.326,
+              0.527
+            ]
+          ],
+          [
+            149,
+            [
+              1.123,
+              0.555
+            ]
+          ],
+          [
+            150,
+            [
+              1.353,
+              0.635
+            ]
+          ],
+          [
+            156,
+            [
+              1.481,
+              0.59
+            ]
+          ],
+          [
+            165,
+            [
+              1.612,
+              0.6
+            ]
+          ],
+          [
+            176,
+            [
+              1.73,
+              0.549
+            ]
+          ],
+          [
+            185,
+            [
+              1.822,
+              0.466
+            ]
+          ],
+          [
+            194,
+            [
+              1.923,
+              0.531
+            ]
+          ],
+          [
+            195,
+            [
+              1.713,
+              0.583
+            ]
+          ],
+          [
+            196,
+            [
+              1.925,
+              0.388
+            ]
+          ],
+          [
+            197,
+            [
+              1.734,
+              0.568
+            ]
+          ],
+          [
+            202,
+            [
+              1.771,
+              0.437
+            ]
+          ],
+          [
+            211,
+            [
+              1.824,
+              0.329
+            ]
+          ],
+          [
+            212,
+            [
+              1.874,
+              0.441
+            ]
+          ],
+          [
+            214,
+            [
+              1.845,
+              0.305
+            ]
+          ],
+          [
+            225,
+            [
+              1.895,
+              0.193
+            ]
+          ],
+          [
+            226,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9711,
+          0.0253
+        ],
+        "estimate": [
+          1.971,
+          0.0251
+        ],
+        "goal_error_m": 0.0384,
+        "min_center_m": 0.3133,
+        "travel_m": 2.426,
+        "max_heading_deg": 67.69,
+        "tracking_s": 23.7,
+        "solves": 239,
+        "reused": 0,
+        "gp_updates": 223,
+        "switches": 9,
+        "yaw_reversals": 4,
+        "p95_ms": 24.05,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 2,
+          "direct_reopened": 1,
+          "cached_plan_invalid": 14
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 237,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              0.579
+            ]
+          ],
+          [
+            68,
+            [
+              0.339,
+              0.418
+            ]
+          ],
+          [
+            82,
+            [
+              0.461,
+              0.643
+            ]
+          ],
+          [
+            83,
+            [
+              0.291,
+              0.484
+            ]
+          ],
+          [
+            113,
+            [
+              0.335,
+              0.596
+            ]
+          ],
+          [
+            124,
+            [
+              0.424,
+              0.488
+            ]
+          ],
+          [
+            127,
+            [
+              0.542,
+              0.603
+            ]
+          ],
+          [
+            136,
+            [
+              0.68,
+              0.534
+            ]
+          ],
+          [
+            139,
+            [
+              0.929,
+              0.569
+            ]
+          ],
+          [
+            145,
+            [
+              0.999,
+              0.463
+            ]
+          ],
+          [
+            156,
+            [
+              1.126,
+              0.474
+            ]
+          ],
+          [
+            163,
+            [
+              1.247,
+              0.486
+            ]
+          ],
+          [
+            170,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9756,
+          -0.0301
+        ],
+        "estimate": [
+          1.9749,
+          -0.0299
+        ],
+        "goal_error_m": 0.0387,
+        "min_center_m": 0.3089,
+        "travel_m": 2.511,
+        "max_heading_deg": 69.22,
+        "tracking_s": 34.2,
+        "solves": 335,
+        "reused": 5,
+        "gp_updates": 332,
+        "switches": 26,
+        "yaw_reversals": 3,
+        "p95_ms": 32.12,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 8,
+          "direct_reopened": 1,
+          "cached_plan_invalid": 4
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 335,
+          "hold_replan:no_feasible_subgoal": 4,
+          "hold_replan:no_feasible_control": 3,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              -0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              -0.579
+            ]
+          ],
+          [
+            68,
+            [
+              0.342,
+              -0.41
+            ]
+          ],
+          [
+            102,
+            [
+              0.296,
+              -0.523
+            ]
+          ],
+          [
+            149,
+            [
+              0.377,
+              -0.621
+            ]
+          ],
+          [
+            186,
+            [
+              0.436,
+              -0.497
+            ]
+          ],
+          [
+            189,
+            [
+              0.553,
+              -0.608
+            ]
+          ],
+          [
+            191,
+            [
+              0.46,
+              -0.523
+            ]
+          ],
+          [
+            192,
+            [
+              0.59,
+              -0.603
+            ]
+          ],
+          [
+            196,
+            [
+              0.869,
+              -0.643
+            ]
+          ],
+          [
+            206,
+            [
+              0.98,
+              -0.589
+            ]
+          ],
+          [
+            216,
+            [
+              1.112,
+              -0.577
+            ]
+          ],
+          [
+            219,
+            [
+              0.937,
+              -0.633
+            ]
+          ],
+          [
+            222,
+            [
+              1.221,
+              -0.585
+            ]
+          ],
+          [
+            223,
+            [
+              1.017,
+              -0.617
+            ]
+          ],
+          [
+            224,
+            [
+              1.258,
+              -0.575
+            ]
+          ],
+          [
+            225,
+            [
+              1.057,
+              -0.613
+            ]
+          ],
+          [
+            232,
+            [
+              1.195,
+              -0.604
+            ]
+          ],
+          [
+            235,
+            [
+              1.472,
+              -0.65
+            ]
+          ],
+          [
+            239,
+            [
+              1.546,
+              -0.542
+            ]
+          ],
+          [
+            240,
+            [
+              1.34,
+              -0.561
+            ]
+          ],
+          [
+            241,
+            [
+              1.574,
+              -0.65
+            ]
+          ],
+          [
+            252,
+            [
+              1.696,
+              -0.587
+            ]
+          ],
+          [
+            262,
+            [
+              1.799,
+              -0.52
+            ]
+          ],
+          [
+            273,
+            [
+              1.898,
+              -0.441
+            ]
+          ],
+          [
+            281,
+            [
+              1.749,
+              -0.43
+            ]
+          ],
+          [
+            292,
+            [
+              1.815,
+              -0.324
+            ]
+          ],
+          [
+            293,
+            [
+              1.991,
+              -0.175
+            ]
+          ],
+          [
+            296,
+            [
+              1.824,
+              -0.271
+            ]
+          ],
+          [
+            301,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9703,
+          0.0228
+        ],
+        "estimate": [
+          1.971,
+          0.0232
+        ],
+        "goal_error_m": 0.0374,
+        "min_center_m": 0.3125,
+        "travel_m": 2.37,
+        "max_heading_deg": 70.01,
+        "tracking_s": 24.2,
+        "solves": 242,
+        "reused": 2,
+        "gp_updates": 231,
+        "switches": 10,
+        "yaw_reversals": 5,
+        "p95_ms": 24.67,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1,
+          "cached_plan_invalid": 9
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 242,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              0.579
+            ]
+          ],
+          [
+            69,
+            [
+              0.342,
+              0.418
+            ]
+          ],
+          [
+            82,
+            [
+              0.46,
+              0.643
+            ]
+          ],
+          [
+            83,
+            [
+              0.291,
+              0.484
+            ]
+          ],
+          [
+            105,
+            [
+              0.346,
+              0.6
+            ]
+          ],
+          [
+            117,
+            [
+              0.521,
+              0.599
+            ]
+          ],
+          [
+            126,
+            [
+              0.663,
+              0.535
+            ]
+          ],
+          [
+            130,
+            [
+              0.921,
+              0.572
+            ]
+          ],
+          [
+            136,
+            [
+              0.993,
+              0.465
+            ]
+          ],
+          [
+            147,
+            [
+              1.116,
+              0.474
+            ]
+          ],
+          [
+            155,
+            [
+              1.255,
+              0.483
+            ]
+          ],
+          [
+            161,
+            [
+              1.359,
+              0.403
+            ]
+          ],
+          [
+            166,
+            [
+              2.0,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 0,
+        "stop": "no_progress",
+        "goal": 2.0,
+        "actual": [
+          0.2287,
+          -0.1941
+        ],
+        "estimate": [
+          0.2287,
+          -0.1942
+        ],
+        "goal_error_m": 1.7819,
+        "min_center_m": 0.3062,
+        "travel_m": 0.337,
+        "max_heading_deg": 70.1,
+        "tracking_s": 20.3,
+        "solves": 148,
+        "reused": 0,
+        "gp_updates": 204,
+        "switches": 15,
+        "yaw_reversals": 3,
+        "p95_ms": 24.69,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 21
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 139,
+          "hold_replan:no_feasible_control": 6,
+          "hold_replan:no_feasible_subgoal": 58,
+          "no_progress": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            71,
+            [
+              0.466,
+              -0.595
+            ]
+          ],
+          [
+            72,
+            [
+              0.342,
+              -0.415
+            ]
+          ],
+          [
+            85,
+            [
+              0.445,
+              -0.641
+            ]
+          ],
+          [
+            86,
+            [
+              0.278,
+              -0.474
+            ]
+          ],
+          [
+            87,
+            [
+              0.438,
+              -0.649
+            ]
+          ],
+          [
+            88,
+            [
+              0.28,
+              -0.481
+            ]
+          ],
+          [
+            144,
+            [
+              0.384,
+              -0.565
+            ]
+          ],
+          [
+            146,
+            [
+              0.285,
+              -0.455
+            ]
+          ],
+          [
+            162,
+            [
+              0.357,
+              -0.605
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          2.0121,
+          -0.037
+        ],
+        "estimate": [
+          2.0119,
+          -0.0369
+        ],
+        "goal_error_m": 0.039,
+        "min_center_m": 0.3106,
+        "travel_m": 2.505,
+        "max_heading_deg": 77.86,
+        "tracking_s": 33.2,
+        "solves": 319,
+        "reused": 15,
+        "gp_updates": 313,
+        "switches": 23,
+        "yaw_reversals": 4,
+        "p95_ms": 21.34,
+        "events": [
+          [
+            204,
+            "insert",
+            [
+              0.704,
+              -0.496
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            204,
+            "tracking",
+            [
+              0.105,
+              0.0,
+              0.212
+            ],
+            "target_blocked",
+            [
+              1.382,
+              -0.528
+            ]
+          ],
+          [
+            205,
+            "tracking",
+            [
+              0.122,
+              0.0,
+              0.162
+            ],
+            null,
+            [
+              1.393,
+              -0.462
+            ]
+          ],
+          [
+            206,
+            "tracking",
+            [
+              0.125,
+              0.0,
+              0.158
+            ],
+            null,
+            [
+              1.404,
+              -0.446
+            ]
+          ],
+          [
+            207,
+            "tracking",
+            [
+              0.104,
+              0.0,
+              0.108
+            ],
+            null,
+            [
+              1.414,
+              -0.432
+            ]
+          ],
+          [
+            208,
+            "tracking",
+            [
+              0.099,
+              0.0,
+              0.079
+            ],
+            null,
+            [
+              1.424,
+              -0.42
+            ]
+          ],
+          [
+            209,
+            "tracking",
+            [
+              0.134,
+              0.0,
+              0.029
+            ],
+            null,
+            [
+              1.435,
+              -0.434
+            ]
+          ],
+          [
+            210,
+            "tracking",
+            [
+              0.114,
+              0.0,
+              0.066
+            ],
+            null,
+            [
+              1.447,
+              -0.426
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 4,
+          "direct_reopened": 2
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 330,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              -0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              -0.579
+            ]
+          ],
+          [
+            68,
+            [
+              0.342,
+              -0.41
+            ]
+          ],
+          [
+            83,
+            [
+              0.463,
+              -0.645
+            ]
+          ],
+          [
+            84,
+            [
+              0.291,
+              -0.481
+            ]
+          ],
+          [
+            135,
+            [
+              0.333,
+              -0.598
+            ]
+          ],
+          [
+            150,
+            [
+              0.525,
+              -0.601
+            ]
+          ],
+          [
+            151,
+            [
+              0.432,
+              -0.505
+            ]
+          ],
+          [
+            152,
+            [
+              0.544,
+              -0.604
+            ]
+          ],
+          [
+            162,
+            [
+              0.902,
+              -0.61
+            ]
+          ],
+          [
+            170,
+            [
+              1.002,
+              -0.527
+            ]
+          ],
+          [
+            179,
+            [
+              1.095,
+              -0.427
+            ]
+          ],
+          [
+            188,
+            [
+              2.0,
+              -0.0
+            ]
+          ],
+          [
+            204,
+            [
+              1.382,
+              -0.528
+            ]
+          ],
+          [
+            210,
+            [
+              1.447,
+              -0.426
+            ]
+          ],
+          [
+            213,
+            [
+              1.476,
+              -0.549
+            ]
+          ],
+          [
+            221,
+            [
+              1.574,
+              -0.413
+            ]
+          ],
+          [
+            223,
+            [
+              1.596,
+              -0.537
+            ]
+          ],
+          [
+            230,
+            [
+              1.721,
+              -0.453
+            ]
+          ],
+          [
+            238,
+            [
+              1.818,
+              -0.528
+            ]
+          ],
+          [
+            246,
+            [
+              1.913,
+              -0.449
+            ]
+          ],
+          [
+            250,
+            [
+              1.731,
+              -0.493
+            ]
+          ],
+          [
+            259,
+            [
+              1.833,
+              -0.416
+            ]
+          ],
+          [
+            269,
+            [
+              1.92,
+              -0.319
+            ]
+          ],
+          [
+            270,
+            [
+              1.807,
+              -0.501
+            ]
+          ],
+          [
+            271,
+            [
+              1.951,
+              -0.357
+            ]
+          ],
+          [
+            273,
+            [
+              1.839,
+              -0.491
+            ]
+          ],
+          [
+            277,
+            [
+              1.87,
+              -0.363
+            ]
+          ],
+          [
+            289,
+            [
+              1.959,
+              -0.272
+            ]
+          ],
+          [
+            302,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 2,
+        "stop": "no_progress",
+        "goal": 2.0,
+        "actual": [
+          0.2248,
+          -0.1877
+        ],
+        "estimate": [
+          0.2245,
+          -0.1876
+        ],
+        "goal_error_m": 1.7851,
+        "min_center_m": 0.308,
+        "travel_m": 0.33,
+        "max_heading_deg": 71.79,
+        "tracking_s": 13.0,
+        "solves": 129,
+        "reused": 0,
+        "gp_updates": 131,
+        "switches": 9,
+        "yaw_reversals": 0,
+        "p95_ms": 21.08,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 8
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 122,
+          "hold_replan:no_feasible_control": 4,
+          "hold_replan:no_feasible_subgoal": 4,
+          "no_progress": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            74,
+            [
+              0.349,
+              -0.417
+            ]
+          ],
+          [
+            85,
+            [
+              0.444,
+              -0.642
+            ]
+          ],
+          [
+            87,
+            [
+              0.274,
+              -0.486
+            ]
+          ],
+          [
+            132,
+            [
+              0.373,
+              -0.555
+            ]
+          ],
+          [
+            136,
+            [
+              0.283,
+              -0.447
+            ]
+          ],
+          [
+            138,
+            [
+              0.381,
+              -0.566
+            ]
+          ],
+          [
+            140,
+            [
+              0.288,
+              -0.452
+            ]
+          ],
+          [
+            153,
+            [
+              0.353,
+              -0.603
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 0,
+        "stop": "no_progress",
+        "goal": 2.0,
+        "actual": [
+          0.2287,
+          -0.1941
+        ],
+        "estimate": [
+          0.2287,
+          -0.1942
+        ],
+        "goal_error_m": 1.7819,
+        "min_center_m": 0.3062,
+        "travel_m": 0.337,
+        "max_heading_deg": 70.1,
+        "tracking_s": 20.3,
+        "solves": 148,
+        "reused": 0,
+        "gp_updates": 204,
+        "switches": 15,
+        "yaw_reversals": 3,
+        "p95_ms": 22.21,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 21
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 139,
+          "hold_replan:no_feasible_control": 6,
+          "hold_replan:no_feasible_subgoal": 58,
+          "no_progress": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            71,
+            [
+              0.466,
+              -0.595
+            ]
+          ],
+          [
+            72,
+            [
+              0.342,
+              -0.415
+            ]
+          ],
+          [
+            85,
+            [
+              0.445,
+              -0.641
+            ]
+          ],
+          [
+            86,
+            [
+              0.278,
+              -0.474
+            ]
+          ],
+          [
+            87,
+            [
+              0.438,
+              -0.649
+            ]
+          ],
+          [
+            88,
+            [
+              0.28,
+              -0.481
+            ]
+          ],
+          [
+            144,
+            [
+              0.384,
+              -0.565
+            ]
+          ],
+          [
+            146,
+            [
+              0.285,
+              -0.455
+            ]
+          ],
+          [
+            162,
+            [
+              0.357,
+              -0.605
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 2.0,
+        "actual": [
+          1.9765,
+          -0.0277
+        ],
+        "estimate": [
+          1.9764,
+          -0.0277
+        ],
+        "goal_error_m": 0.0363,
+        "min_center_m": 0.3106,
+        "travel_m": 2.411,
+        "max_heading_deg": 69.93,
+        "tracking_s": 27.7,
+        "solves": 250,
+        "reused": 29,
+        "gp_updates": 221,
+        "switches": 17,
+        "yaw_reversals": 5,
+        "p95_ms": 30.3,
+        "events": [
+          [
+            204,
+            "cycle",
+            [
+              0.704,
+              -0.496
+            ]
+          ],
+          [
+            244,
+            "removed",
+            [
+              1.21,
+              -0.439
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            204,
+            "tracking",
+            [
+              0.105,
+              0.0,
+              0.212
+            ],
+            "target_blocked",
+            [
+              1.382,
+              -0.528
+            ]
+          ],
+          [
+            205,
+            "tracking",
+            [
+              0.122,
+              0.0,
+              0.162
+            ],
+            null,
+            [
+              1.393,
+              -0.462
+            ]
+          ],
+          [
+            206,
+            "tracking",
+            [
+              0.125,
+              0.0,
+              0.158
+            ],
+            null,
+            [
+              1.404,
+              -0.446
+            ]
+          ],
+          [
+            207,
+            "tracking",
+            [
+              0.104,
+              0.0,
+              0.108
+            ],
+            null,
+            [
+              1.414,
+              -0.432
+            ]
+          ],
+          [
+            208,
+            "tracking",
+            [
+              0.099,
+              0.0,
+              0.079
+            ],
+            null,
+            [
+              1.424,
+              -0.42
+            ]
+          ],
+          [
+            209,
+            "tracking",
+            [
+              0.134,
+              0.0,
+              0.029
+            ],
+            null,
+            [
+              1.435,
+              -0.434
+            ]
+          ],
+          [
+            210,
+            "tracking",
+            [
+              0.114,
+              0.0,
+              0.066
+            ],
+            null,
+            [
+              1.447,
+              -0.426
+            ]
+          ],
+          [
+            244,
+            "tracking",
+            [
+              0.161,
+              0.0,
+              0.086
+            ],
+            "direct_reopened",
+            [
+              2.0,
+              0.0
+            ]
+          ],
+          [
+            245,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.136
+            ],
+            null,
+            [
+              2.0,
+              -0.0
+            ]
+          ],
+          [
+            246,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.186
+            ],
+            null,
+            [
+              2.0,
+              0.0
+            ]
+          ],
+          [
+            247,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.236
+            ],
+            null,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 3,
+          "direct_reopened": 2,
+          "cached_plan_invalid": 18
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 276,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              -0.489
+            ]
+          ],
+          [
+            56,
+            [
+              0.391,
+              -0.579
+            ]
+          ],
+          [
+            68,
+            [
+              0.342,
+              -0.41
+            ]
+          ],
+          [
+            83,
+            [
+              0.463,
+              -0.645
+            ]
+          ],
+          [
+            84,
+            [
+              0.291,
+              -0.481
+            ]
+          ],
+          [
+            135,
+            [
+              0.333,
+              -0.598
+            ]
+          ],
+          [
+            150,
+            [
+              0.525,
+              -0.601
+            ]
+          ],
+          [
+            151,
+            [
+              0.432,
+              -0.505
+            ]
+          ],
+          [
+            152,
+            [
+              0.544,
+              -0.604
+            ]
+          ],
+          [
+            162,
+            [
+              0.902,
+              -0.61
+            ]
+          ],
+          [
+            170,
+            [
+              1.002,
+              -0.527
+            ]
+          ],
+          [
+            179,
+            [
+              1.095,
+              -0.427
+            ]
+          ],
+          [
+            188,
+            [
+              2.0,
+              -0.0
+            ]
+          ],
+          [
+            204,
+            [
+              1.382,
+              -0.528
+            ]
+          ],
+          [
+            210,
+            [
+              1.447,
+              -0.426
+            ]
+          ],
+          [
+            213,
+            [
+              1.476,
+              -0.549
+            ]
+          ],
+          [
+            221,
+            [
+              1.574,
+              -0.413
+            ]
+          ],
+          [
+            223,
+            [
+              1.596,
+              -0.537
+            ]
+          ],
+          [
+            230,
+            [
+              1.721,
+              -0.453
+            ]
+          ],
+          [
+            238,
+            [
+              1.818,
+              -0.528
+            ]
+          ],
+          [
+            244,
+            [
+              2.0,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 2,
+        "stop": "no_progress",
+        "goal": 2.0,
+        "actual": [
+          0.2248,
+          -0.1877
+        ],
+        "estimate": [
+          0.2245,
+          -0.1876
+        ],
+        "goal_error_m": 1.7851,
+        "min_center_m": 0.308,
+        "travel_m": 0.33,
+        "max_heading_deg": 71.79,
+        "tracking_s": 13.0,
+        "solves": 129,
+        "reused": 0,
+        "gp_updates": 131,
+        "switches": 9,
+        "yaw_reversals": 0,
+        "p95_ms": 34.8,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 8
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 122,
+          "hold_replan:no_feasible_control": 4,
+          "hold_replan:no_feasible_subgoal": 4,
+          "no_progress": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.472,
+              0.489
+            ]
+          ],
+          [
+            53,
+            [
+              0.386,
+              -0.563
+            ]
+          ],
+          [
+            70,
+            [
+              0.233,
+              -0.455
+            ]
+          ],
+          [
+            74,
+            [
+              0.349,
+              -0.417
+            ]
+          ],
+          [
+            85,
+            [
+              0.444,
+              -0.642
+            ]
+          ],
+          [
+            87,
+            [
+              0.274,
+              -0.486
+            ]
+          ],
+          [
+            132,
+            [
+              0.373,
+              -0.555
+            ]
+          ],
+          [
+            136,
+            [
+              0.283,
+              -0.447
+            ]
+          ],
+          [
+            138,
+            [
+              0.381,
+              -0.566
+            ]
+          ],
+          [
+            140,
+            [
+              0.288,
+              -0.452
+            ]
+          ],
+          [
+            153,
+            [
+              0.353,
+              -0.603
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6906,
+          0.037
+        ],
+        "estimate": [
+          1.6906,
+          0.0368
+        ],
+        "goal_error_m": 0.0382,
+        "min_center_m": 0.3102,
+        "travel_m": 2.206,
+        "max_heading_deg": 75.0,
+        "tracking_s": 21.0,
+        "solves": 201,
+        "reused": 10,
+        "gp_updates": 196,
+        "switches": 10,
+        "yaw_reversals": 1,
+        "p95_ms": 35.99,
+        "events": [
+          [
+            67,
+            "insert",
+            [
+              0.26,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.19,
+              0.0,
+              0.048
+            ],
+            "target_blocked",
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.172,
+              0.0,
+              0.093
+            ],
+            null,
+            [
+              0.783,
+              0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.151,
+              0.0,
+              0.143
+            ],
+            null,
+            [
+              0.781,
+              0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.164,
+              0.0,
+              0.193
+            ],
+            null,
+            [
+              0.807,
+              0.466
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.17,
+              0.0,
+              0.243
+            ],
+            null,
+            [
+              0.816,
+              0.475
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.131,
+              0.0,
+              0.293
+            ],
+            null,
+            [
+              0.839,
+              0.469
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.095,
+              0.0,
+              0.343
+            ],
+            null,
+            [
+              0.839,
+              0.483
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 2,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 209,
+          "hold_replan:no_feasible_subgoal": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.818,
+              0.568
+            ]
+          ],
+          [
+            88,
+            [
+              0.737,
+              0.45
+            ]
+          ],
+          [
+            110,
+            [
+              0.779,
+              0.566
+            ]
+          ],
+          [
+            139,
+            [
+              0.895,
+              0.533
+            ]
+          ],
+          [
+            140,
+            [
+              1.019,
+              0.613
+            ]
+          ],
+          [
+            143,
+            [
+              1.296,
+              0.629
+            ]
+          ],
+          [
+            149,
+            [
+              1.388,
+              0.491
+            ]
+          ],
+          [
+            158,
+            [
+              1.47,
+              0.396
+            ]
+          ],
+          [
+            165,
+            [
+              1.533,
+              0.293
+            ]
+          ],
+          [
+            171,
+            [
+              1.571,
+              0.178
+            ]
+          ],
+          [
+            174,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6977,
+          0.0389
+        ],
+        "estimate": [
+          1.6978,
+          0.0389
+        ],
+        "goal_error_m": 0.039,
+        "min_center_m": 0.3131,
+        "travel_m": 2.254,
+        "max_heading_deg": 77.28,
+        "tracking_s": 19.3,
+        "solves": 185,
+        "reused": 10,
+        "gp_updates": 179,
+        "switches": 7,
+        "yaw_reversals": 2,
+        "p95_ms": 22.13,
+        "events": [
+          [
+            67,
+            "insert",
+            [
+              0.26,
+              -0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.193,
+              0.0,
+              0.048
+            ],
+            "target_blocked",
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.174,
+              0.0,
+              0.093
+            ],
+            null,
+            [
+              0.784,
+              0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.14,
+              0.0,
+              0.143
+            ],
+            null,
+            [
+              0.781,
+              0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.18,
+              0.0,
+              0.193
+            ],
+            null,
+            [
+              0.806,
+              0.466
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.17,
+              0.0,
+              0.243
+            ],
+            null,
+            [
+              0.817,
+              0.475
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.131,
+              0.0,
+              0.293
+            ],
+            null,
+            [
+              0.839,
+              0.469
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.095,
+              0.0,
+              0.343
+            ],
+            null,
+            [
+              0.84,
+              0.483
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 193,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.819,
+              0.568
+            ]
+          ],
+          [
+            88,
+            [
+              0.738,
+              0.45
+            ]
+          ],
+          [
+            109,
+            [
+              0.768,
+              0.574
+            ]
+          ],
+          [
+            130,
+            [
+              0.881,
+              0.532
+            ]
+          ],
+          [
+            133,
+            [
+              1.273,
+              0.637
+            ]
+          ],
+          [
+            139,
+            [
+              1.369,
+              0.505
+            ]
+          ],
+          [
+            148,
+            [
+              1.449,
+              0.412
+            ]
+          ],
+          [
+            156,
+            [
+              1.526,
+              0.317
+            ]
+          ],
+          [
+            163,
+            [
+              1.588,
+              0.213
+            ]
+          ],
+          [
+            165,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6919,
+          -0.0394
+        ],
+        "estimate": [
+          1.6922,
+          -0.0391
+        ],
+        "goal_error_m": 0.0402,
+        "min_center_m": 0.3113,
+        "travel_m": 2.236,
+        "max_heading_deg": 78.67,
+        "tracking_s": 19.9,
+        "solves": 192,
+        "reused": 9,
+        "gp_updates": 186,
+        "switches": 9,
+        "yaw_reversals": 1,
+        "p95_ms": 22.95,
+        "events": [
+          [
+            67,
+            "insert",
+            [
+              0.26,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.193,
+              0.0,
+              -0.05
+            ],
+            "target_blocked",
+            [
+              0.765,
+              -0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.1
+            ],
+            null,
+            [
+              0.783,
+              -0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.164,
+              0.0,
+              -0.15
+            ],
+            null,
+            [
+              0.783,
+              -0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.134,
+              0.0,
+              -0.2
+            ],
+            null,
+            [
+              0.81,
+              -0.467
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.094,
+              0.0,
+              -0.25
+            ],
+            null,
+            [
+              0.816,
+              -0.476
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.09,
+              0.0,
+              -0.3
+            ],
+            null,
+            [
+              0.814,
+              -0.487
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.13,
+              0.0,
+              -0.35
+            ],
+            null,
+            [
+              0.827,
+              -0.484
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 197,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              -0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.806,
+              -0.569
+            ]
+          ],
+          [
+            87,
+            [
+              0.733,
+              -0.443
+            ]
+          ],
+          [
+            103,
+            [
+              0.754,
+              -0.563
+            ]
+          ],
+          [
+            129,
+            [
+              0.873,
+              -0.515
+            ]
+          ],
+          [
+            134,
+            [
+              1.02,
+              -0.621
+            ]
+          ],
+          [
+            137,
+            [
+              1.304,
+              -0.62
+            ]
+          ],
+          [
+            143,
+            [
+              1.393,
+              -0.48
+            ]
+          ],
+          [
+            151,
+            [
+              1.46,
+              -0.371
+            ]
+          ],
+          [
+            161,
+            [
+              1.59,
+              -0.349
+            ]
+          ],
+          [
+            165,
+            [
+              1.575,
+              -0.178
+            ]
+          ],
+          [
+            167,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.685,
+          0.0343
+        ],
+        "estimate": [
+          1.6851,
+          0.0345
+        ],
+        "goal_error_m": 0.0375,
+        "min_center_m": 0.3361,
+        "travel_m": 2.08,
+        "max_heading_deg": 66.37,
+        "tracking_s": 16.7,
+        "solves": 159,
+        "reused": 10,
+        "gp_updates": 153,
+        "switches": 3,
+        "yaw_reversals": 3,
+        "p95_ms": 17.38,
+        "events": [
+          [
+            67,
+            "cycle",
+            [
+              0.26,
+              0.0
+            ]
+          ],
+          [
+            107,
+            "removed",
+            [
+              0.577,
+              0.137
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.19,
+              0.0,
+              0.048
+            ],
+            "target_blocked",
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.172,
+              0.0,
+              0.093
+            ],
+            null,
+            [
+              0.783,
+              0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.151,
+              0.0,
+              0.143
+            ],
+            null,
+            [
+              0.781,
+              0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.164,
+              0.0,
+              0.193
+            ],
+            null,
+            [
+              0.807,
+              0.466
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.17,
+              0.0,
+              0.243
+            ],
+            null,
+            [
+              0.816,
+              0.475
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.131,
+              0.0,
+              0.293
+            ],
+            null,
+            [
+              0.839,
+              0.469
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.095,
+              0.0,
+              0.343
+            ],
+            null,
+            [
+              0.839,
+              0.483
+            ]
+          ],
+          [
+            107,
+            "tracking",
+            [
+              0.07,
+              0.0,
+              0.003
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            108,
+            "tracking",
+            [
+              0.11,
+              0.0,
+              -0.047
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            109,
+            "tracking",
+            [
+              0.15,
+              0.0,
+              -0.097
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            110,
+            "tracking",
+            [
+              0.19,
+              0.0,
+              -0.147
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 166,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.818,
+              0.568
+            ]
+          ],
+          [
+            88,
+            [
+              0.737,
+              0.45
+            ]
+          ],
+          [
+            107,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6898,
+          0.0336
+        ],
+        "estimate": [
+          1.6901,
+          0.0338
+        ],
+        "goal_error_m": 0.0351,
+        "min_center_m": 0.3379,
+        "travel_m": 2.183,
+        "max_heading_deg": 76.87,
+        "tracking_s": 16.8,
+        "solves": 160,
+        "reused": 10,
+        "gp_updates": 154,
+        "switches": 3,
+        "yaw_reversals": 2,
+        "p95_ms": 24.17,
+        "events": [
+          [
+            67,
+            "cycle",
+            [
+              0.26,
+              -0.0
+            ]
+          ],
+          [
+            107,
+            "removed",
+            [
+              0.577,
+              0.137
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.193,
+              0.0,
+              0.048
+            ],
+            "target_blocked",
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.174,
+              0.0,
+              0.093
+            ],
+            null,
+            [
+              0.784,
+              0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.14,
+              0.0,
+              0.143
+            ],
+            null,
+            [
+              0.781,
+              0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.18,
+              0.0,
+              0.193
+            ],
+            null,
+            [
+              0.806,
+              0.466
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.17,
+              0.0,
+              0.243
+            ],
+            null,
+            [
+              0.817,
+              0.475
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.131,
+              0.0,
+              0.293
+            ],
+            null,
+            [
+              0.839,
+              0.469
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.095,
+              0.0,
+              0.343
+            ],
+            null,
+            [
+              0.84,
+              0.483
+            ]
+          ],
+          [
+            107,
+            "tracking",
+            [
+              0.101,
+              0.0,
+              0.084
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            108,
+            "tracking",
+            [
+              0.141,
+              0.0,
+              0.034
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            109,
+            "tracking",
+            [
+              0.181,
+              0.0,
+              -0.016
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            110,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.066
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 167,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.819,
+              0.568
+            ]
+          ],
+          [
+            88,
+            [
+              0.738,
+              0.45
+            ]
+          ],
+          [
+            107,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6821,
+          -0.0349
+        ],
+        "estimate": [
+          1.682,
+          -0.0346
+        ],
+        "goal_error_m": 0.0392,
+        "min_center_m": 0.3333,
+        "travel_m": 2.037,
+        "max_heading_deg": 61.79,
+        "tracking_s": 17.5,
+        "solves": 168,
+        "reused": 9,
+        "gp_updates": 162,
+        "switches": 3,
+        "yaw_reversals": 3,
+        "p95_ms": 37.63,
+        "events": [
+          [
+            67,
+            "cycle",
+            [
+              0.26,
+              0.0
+            ]
+          ],
+          [
+            107,
+            "removed",
+            [
+              0.58,
+              -0.148
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.193,
+              0.0,
+              -0.05
+            ],
+            "target_blocked",
+            [
+              0.765,
+              -0.455
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.1
+            ],
+            null,
+            [
+              0.783,
+              -0.456
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.164,
+              0.0,
+              -0.15
+            ],
+            null,
+            [
+              0.783,
+              -0.477
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.134,
+              0.0,
+              -0.2
+            ],
+            null,
+            [
+              0.81,
+              -0.467
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.094,
+              0.0,
+              -0.25
+            ],
+            null,
+            [
+              0.816,
+              -0.476
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.09,
+              0.0,
+              -0.3
+            ],
+            null,
+            [
+              0.814,
+              -0.487
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.13,
+              0.0,
+              -0.35
+            ],
+            null,
+            [
+              0.827,
+              -0.484
+            ]
+          ],
+          [
+            107,
+            "tracking",
+            [
+              0.048,
+              0.0,
+              0.052
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            108,
+            "tracking",
+            [
+              0.088,
+              0.0,
+              0.102
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            109,
+            "tracking",
+            [
+              0.128,
+              0.0,
+              0.152
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            110,
+            "tracking",
+            [
+              0.168,
+              0.0,
+              0.202
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "target_blocked": 1,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 174,
+          "hold_replan:no_feasible_control": 1,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            67,
+            [
+              0.765,
+              -0.455
+            ]
+          ],
+          [
+            79,
+            [
+              0.806,
+              -0.569
+            ]
+          ],
+          [
+            87,
+            [
+              0.733,
+              -0.443
+            ]
+          ],
+          [
+            103,
+            [
+              0.754,
+              -0.563
+            ]
+          ],
+          [
+            107,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "remove_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6618,
+          -0.0063
+        ],
+        "estimate": [
+          1.6624,
+          -0.0066
+        ],
+        "goal_error_m": 0.0387,
+        "min_center_m": 0.5256,
+        "travel_m": 1.719,
+        "max_heading_deg": 29.23,
+        "tracking_s": 12.9,
+        "solves": 74,
+        "reused": 57,
+        "gp_updates": 25,
+        "switches": 2,
+        "yaw_reversals": 3,
+        "p95_ms": 19.41,
+        "events": [
+          [
+            67,
+            "remove",
+            [
+              0.204,
+              -0.03
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.141,
+              0.0,
+              -0.296
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.181,
+              0.0,
+              -0.246
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.196
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.146
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.096
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.046
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.004
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "direct_reopened": 1,
+          "local_kl": 7,
+          "cached_plan_invalid": 18
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 127,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              -0.455
+            ]
+          ],
+          [
+            59,
+            [
+              0.629,
+              -0.432
+            ]
+          ],
+          [
+            65,
+            [
+              0.598,
+              -0.563
+            ]
+          ],
+          [
+            66,
+            [
+              0.696,
+              -0.485
+            ]
+          ],
+          [
+            67,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "remove_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.6621,
+          -0.0068
+        ],
+        "estimate": [
+          1.662,
+          -0.0065
+        ],
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.5249,
+        "travel_m": 1.72,
+        "max_heading_deg": 29.33,
+        "tracking_s": 12.9,
+        "solves": 74,
+        "reused": 57,
+        "gp_updates": 25,
+        "switches": 2,
+        "yaw_reversals": 3,
+        "p95_ms": 16.23,
+        "events": [
+          [
+            67,
+            "remove",
+            [
+              0.204,
+              -0.031
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.141,
+              0.0,
+              -0.296
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.181,
+              0.0,
+              -0.246
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.196
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.146
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.096
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.046
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.004
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "direct_reopened": 1,
+          "local_kl": 7,
+          "cached_plan_invalid": 18
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 127,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              -0.455
+            ]
+          ],
+          [
+            59,
+            [
+              0.63,
+              -0.432
+            ]
+          ],
+          [
+            65,
+            [
+              0.598,
+              -0.564
+            ]
+          ],
+          [
+            66,
+            [
+              0.697,
+              -0.486
+            ]
+          ],
+          [
+            67,
+            [
+              1.7,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "remove_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.7,
+        "actual": [
+          1.662,
+          -0.0067
+        ],
+        "estimate": [
+          1.6623,
+          -0.0064
+        ],
+        "goal_error_m": 0.0386,
+        "min_center_m": 0.5256,
+        "travel_m": 1.719,
+        "max_heading_deg": 29.23,
+        "tracking_s": 12.9,
+        "solves": 74,
+        "reused": 57,
+        "gp_updates": 25,
+        "switches": 2,
+        "yaw_reversals": 3,
+        "p95_ms": 17.01,
+        "events": [
+          [
+            67,
+            "remove",
+            [
+              0.204,
+              -0.03
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            67,
+            "tracking",
+            [
+              0.141,
+              0.0,
+              -0.296
+            ],
+            "direct_reopened",
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            68,
+            "tracking",
+            [
+              0.181,
+              0.0,
+              -0.246
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            69,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.196
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            70,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.146
+            ],
+            null,
+            [
+              1.7,
+              0.0
+            ]
+          ],
+          [
+            71,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.096
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            72,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              -0.046
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.2,
+              0.0,
+              0.004
+            ],
+            null,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "direct_reopened": 1,
+          "local_kl": 7,
+          "cached_plan_invalid": 18
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 127,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.505,
+              -0.455
+            ]
+          ],
+          [
+            59,
+            [
+              0.629,
+              -0.432
+            ]
+          ],
+          [
+            65,
+            [
+              0.598,
+              -0.563
+            ]
+          ],
+          [
+            66,
+            [
+              0.697,
+              -0.485
+            ]
+          ],
+          [
+            67,
+            [
+              1.7,
+              -0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3612,
+          -0.0002
+        ],
+        "estimate": [
+          1.3615,
+          -0.0005
+        ],
+        "goal_error_m": 0.0388,
+        "min_center_m": 1.13,
+        "travel_m": 1.361,
+        "max_heading_deg": 1.52,
+        "tracking_s": 12.8,
+        "solves": 114,
+        "reused": 8,
+        "gp_updates": 116,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 21.84,
+        "events": [
+          [
+            65,
+            "goal_cycle",
+            [
+              0.22,
+              0.0
+            ]
+          ],
+          [
+            73,
+            "removed",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.04,
+              0.0,
+              -0.0
+            ],
+            "direct_reopened",
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            74,
+            "tracking",
+            [
+              0.08,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            75,
+            "tracking",
+            [
+              0.12,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            76,
+            "tracking",
+            [
+              0.16,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              -0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 8,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 117,
+          "hold_replan:goal_clearance": 8,
+          "hold_replan:no_feasible_control": 3,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3621,
+          -0.0004
+        ],
+        "estimate": [
+          1.3624,
+          -0.0002
+        ],
+        "goal_error_m": 0.0379,
+        "min_center_m": 1.13,
+        "travel_m": 1.362,
+        "max_heading_deg": 1.48,
+        "tracking_s": 13.0,
+        "solves": 116,
+        "reused": 8,
+        "gp_updates": 118,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 30.78,
+        "events": [
+          [
+            65,
+            "goal_cycle",
+            [
+              0.22,
+              -0.0
+            ]
+          ],
+          [
+            73,
+            "removed",
+            [
+              0.22,
+              -0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.04,
+              0.0,
+              0.0
+            ],
+            "direct_reopened",
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            74,
+            "tracking",
+            [
+              0.08,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            75,
+            "tracking",
+            [
+              0.12,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            76,
+            "tracking",
+            [
+              0.16,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 8,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 120,
+          "hold_replan:goal_clearance": 8,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal": 1.4,
+        "actual": [
+          1.3609,
+          -0.0005
+        ],
+        "estimate": [
+          1.3609,
+          -0.0003
+        ],
+        "goal_error_m": 0.0391,
+        "min_center_m": 1.13,
+        "travel_m": 1.361,
+        "max_heading_deg": 1.49,
+        "tracking_s": 13.0,
+        "solves": 116,
+        "reused": 8,
+        "gp_updates": 119,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 54.33,
+        "events": [
+          [
+            65,
+            "goal_cycle",
+            [
+              0.22,
+              0.0
+            ]
+          ],
+          [
+            73,
+            "removed",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            73,
+            "tracking",
+            [
+              0.04,
+              0.0,
+              0.0
+            ],
+            "direct_reopened",
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            74,
+            "tracking",
+            [
+              0.08,
+              0.0,
+              -0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            75,
+            "tracking",
+            [
+              0.12,
+              0.0,
+              -0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ],
+          [
+            76,
+            "tracking",
+            [
+              0.16,
+              0.0,
+              0.0
+            ],
+            null,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 8,
+          "direct_reopened": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 120,
+          "hold_replan:goal_clearance": 8,
+          "hold_replan:no_feasible_control": 2,
+          "scan_goal_estimate": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 0,
+        "stop": "proximity_hard",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.2201,
+          0.0002
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 1,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 22.86,
+        "events": [
+          [
+            65,
+            "hard",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "proximity_hard",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            null,
+            null
+          ]
+        ],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "proximity_hard": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 1,
+        "stop": "proximity_hard",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          -0.0
+        ],
+        "estimate": [
+          0.2201,
+          0.0001
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 1,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 30.11,
+        "events": [
+          [
+            65,
+            "hard",
+            [
+              0.22,
+              -0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "proximity_hard",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            null,
+            null
+          ]
+        ],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "proximity_hard": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 2,
+        "stop": "proximity_hard",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.2199,
+          -0.0
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 2,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 22.69,
+        "events": [
+          [
+            65,
+            "hard",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "proximity_hard",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            null,
+            null
+          ]
+        ],
+        "replan_reasons": {},
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "proximity_hard": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 0,
+        "stop": "braking_intrusion",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.2201,
+          0.0002
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 1,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 43.79,
+        "events": [
+          [
+            65,
+            "brake",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "braking_intrusion",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "braking_intrusion",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "braking_intrusion": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "braking_intrusion": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 1,
+        "stop": "braking_intrusion",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          -0.0
+        ],
+        "estimate": [
+          0.2201,
+          0.0001
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 1,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 43.21,
+        "events": [
+          [
+            65,
+            "brake",
+            [
+              0.22,
+              -0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "braking_intrusion",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "braking_intrusion",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "braking_intrusion": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "braking_intrusion": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 2,
+        "stop": "braking_intrusion",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.2199,
+          -0.0
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 1.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 2,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 57.96,
+        "events": [
+          [
+            65,
+            "brake",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "braking_intrusion",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "braking_intrusion",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "braking_intrusion": 1
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "braking_intrusion": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 0,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.22,
+          0.0002
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 3.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 22,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 24.93,
+        "events": [
+          [
+            65,
+            "insert",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 21
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "hold_replan:goal_clearance": 20,
+          "replan_exhausted:goal_clearance": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 1,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          -0.0
+        ],
+        "estimate": [
+          0.2201,
+          0.0003
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 3.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 22,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 30.9,
+        "events": [
+          [
+            65,
+            "insert",
+            [
+              0.22,
+              -0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 21
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "hold_replan:goal_clearance": 20,
+          "replan_exhausted:goal_clearance": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 2,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal": 1.4,
+        "actual": [
+          0.22,
+          0.0
+        ],
+        "estimate": [
+          0.22,
+          -0.0001
+        ],
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "travel_m": 0.22,
+        "max_heading_deg": 0.0,
+        "tracking_s": 3.3,
+        "solves": 7,
+        "reused": 8,
+        "gp_updates": 23,
+        "switches": 0,
+        "yaw_reversals": 0,
+        "p95_ms": 25.63,
+        "events": [
+          [
+            65,
+            "insert",
+            [
+              0.22,
+              0.0
+            ]
+          ]
+        ],
+        "event_commands": [
+          [
+            65,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            66,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            67,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            68,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            69,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            70,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ],
+          [
+            71,
+            "hold_replan:goal_clearance",
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "goal_blocked",
+            null
+          ]
+        ],
+        "replan_reasons": {
+          "goal_blocked": 21
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 13,
+          "hold_replan:goal_clearance": 20,
+          "replan_exhausted:goal_clearance": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              1.4,
+              0.0
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "wall",
+        "seed": 0,
+        "stop": "replan_exhausted:no_feasible_subgoal",
+        "goal": 1.4,
+        "actual": [
+          0.3363,
+          0.0989
+        ],
+        "estimate": [
+          0.3363,
+          0.0991
+        ],
+        "goal_error_m": 1.0683,
+        "min_center_m": 0.3637,
+        "travel_m": 0.367,
+        "max_heading_deg": 58.87,
+        "tracking_s": 5.8,
+        "solves": 40,
+        "reused": 0,
+        "gp_updates": 59,
+        "switches": 3,
+        "yaw_reversals": 0,
+        "p95_ms": 43.3,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 2
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 38,
+          "hold_replan:no_feasible_subgoal": 20,
+          "replan_exhausted:no_feasible_subgoal": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.32,
+              0.0
+            ]
+          ],
+          [
+            58,
+            [
+              0.371,
+              0.135
+            ]
+          ],
+          [
+            61,
+            [
+              0.383,
+              0.389
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "wall",
+        "seed": 1,
+        "stop": "replan_exhausted:no_feasible_subgoal",
+        "goal": 1.4,
+        "actual": [
+          0.3362,
+          0.0971
+        ],
+        "estimate": [
+          0.3364,
+          0.0973
+        ],
+        "goal_error_m": 1.0682,
+        "min_center_m": 0.3638,
+        "travel_m": 0.366,
+        "max_heading_deg": 58.04,
+        "tracking_s": 7.9,
+        "solves": 44,
+        "reused": 0,
+        "gp_updates": 81,
+        "switches": 3,
+        "yaw_reversals": 0,
+        "p95_ms": 28.61,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 7
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 42,
+          "hold_replan:no_feasible_subgoal": 37,
+          "replan_exhausted:no_feasible_subgoal": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.32,
+              0.0
+            ]
+          ],
+          [
+            58,
+            [
+              0.371,
+              0.134
+            ]
+          ],
+          [
+            61,
+            [
+              0.384,
+              0.388
+            ]
+          ]
+        ]
+      },
+      {
+        "name": "wall",
+        "seed": 2,
+        "stop": "replan_exhausted:no_feasible_subgoal",
+        "goal": 1.4,
+        "actual": [
+          0.3354,
+          0.0973
+        ],
+        "estimate": [
+          0.3353,
+          0.0969
+        ],
+        "goal_error_m": 1.069,
+        "min_center_m": 0.3646,
+        "travel_m": 0.365,
+        "max_heading_deg": 58.33,
+        "tracking_s": 7.5,
+        "solves": 45,
+        "reused": 0,
+        "gp_updates": 76,
+        "switches": 5,
+        "yaw_reversals": 0,
+        "p95_ms": 30.99,
+        "events": [],
+        "event_commands": [],
+        "replan_reasons": {
+          "target_blocked": 6
+        },
+        "states": {
+          "calibrating": 50,
+          "confirming": 2,
+          "tracking": 43,
+          "hold_replan:no_feasible_subgoal": 32,
+          "replan_exhausted:no_feasible_subgoal": 1
+        },
+        "target_history": [
+          [
+            50,
+            [
+              0.32,
+              0.0
+            ]
+          ],
+          [
+            58,
+            [
+              0.37,
+              0.134
+            ]
+          ],
+          [
+            61,
+            [
+              0.383,
+              0.389
+            ]
+          ],
+          [
+            83,
+            [
+              0.383,
+              -0.241
+            ]
+          ],
+          [
+            84,
+            [
+              0.388,
+              0.385
+            ]
+          ]
+        ]
+      }
+    ],
+    "failures": [
+      [
+        "two_200",
+        0,
+        "no_progress"
+      ],
+      [
+        "two_dynamic_200",
+        0,
+        "no_progress"
+      ],
+      [
+        "two_dynamic_200",
+        2,
+        "no_progress"
+      ],
+      [
+        "two_dynamic_cycle_200",
+        0,
+        "no_progress"
+      ],
+      [
+        "two_dynamic_cycle_200",
+        0,
+        "no_direct_reopen"
+      ],
+      [
+        "two_dynamic_cycle_200",
+        2,
+        "no_progress"
+      ],
+      [
+        "two_dynamic_cycle_200",
+        2,
+        "no_direct_reopen"
+      ]
+    ]
+  },
+  "two_box_layouts": [
+    {
+      "name": "two_lab_x1.05_y+0.30",
+      "seed": 0,
+      "stop": "scan_goal_estimate",
+      "goal": 2.0,
+      "actual": [
+        1.9651,
+        -0.016
+      ],
+      "estimate": [
+        1.9656,
+        -0.0161
+      ],
+      "goal_error_m": 0.0384,
+      "min_center_m": 0.3128,
+      "travel_m": 2.236,
+      "max_heading_deg": 61.45,
+      "tracking_s": 23.4,
+      "solves": 228,
+      "reused": 8,
+      "gp_updates": 226,
+      "switches": 12,
+      "yaw_reversals": 3,
+      "p95_ms": 17.53,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {
+        "local_kl": 1,
+        "direct_reopened": 1
+      },
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 232,
+        "hold_replan:no_feasible_control": 2,
+        "scan_goal_estimate": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            -0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.551,
+            -0.576
+          ]
+        ],
+        [
+          72,
+          [
+            0.46,
+            -0.44
+          ]
+        ],
+        [
+          80,
+          [
+            0.628,
+            -0.647
+          ]
+        ],
+        [
+          81,
+          [
+            0.442,
+            -0.503
+          ]
+        ],
+        [
+          103,
+          [
+            0.493,
+            -0.619
+          ]
+        ],
+        [
+          108,
+          [
+            0.542,
+            -0.481
+          ]
+        ],
+        [
+          110,
+          [
+            0.658,
+            -0.587
+          ]
+        ],
+        [
+          112,
+          [
+            0.94,
+            -0.625
+          ]
+        ],
+        [
+          120,
+          [
+            1.051,
+            -0.567
+          ]
+        ],
+        [
+          129,
+          [
+            1.163,
+            -0.469
+          ]
+        ],
+        [
+          130,
+          [
+            1.145,
+            -0.594
+          ]
+        ],
+        [
+          131,
+          [
+            1.183,
+            -0.463
+          ]
+        ],
+        [
+          140,
+          [
+            1.272,
+            -0.38
+          ]
+        ],
+        [
+          152,
+          [
+            1.391,
+            -0.359
+          ]
+        ],
+        [
+          159,
+          [
+            2.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "two_lab_x1.05_y+0.30",
+      "seed": 1,
+      "stop": "scan_goal_estimate",
+      "goal": 2.0,
+      "actual": [
+        1.9646,
+        -0.0157
+      ],
+      "estimate": [
+        1.9649,
+        -0.0156
+      ],
+      "goal_error_m": 0.0388,
+      "min_center_m": 0.3117,
+      "travel_m": 2.24,
+      "max_heading_deg": 61.85,
+      "tracking_s": 21.9,
+      "solves": 217,
+      "reused": 4,
+      "gp_updates": 215,
+      "switches": 8,
+      "yaw_reversals": 4,
+      "p95_ms": 17.15,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {
+        "local_kl": 1,
+        "direct_reopened": 1
+      },
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 219,
+        "scan_goal_estimate": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            -0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.551,
+            -0.577
+          ]
+        ],
+        [
+          73,
+          [
+            0.471,
+            -0.445
+          ]
+        ],
+        [
+          80,
+          [
+            0.63,
+            -0.647
+          ]
+        ],
+        [
+          81,
+          [
+            0.444,
+            -0.504
+          ]
+        ],
+        [
+          102,
+          [
+            0.495,
+            -0.614
+          ]
+        ],
+        [
+          109,
+          [
+            0.653,
+            -0.581
+          ]
+        ],
+        [
+          112,
+          [
+            0.952,
+            -0.61
+          ]
+        ],
+        [
+          121,
+          [
+            1.065,
+            -0.557
+          ]
+        ],
+        [
+          130,
+          [
+            1.174,
+            -0.456
+          ]
+        ],
+        [
+          142,
+          [
+            1.294,
+            -0.415
+          ]
+        ],
+        [
+          153,
+          [
+            1.405,
+            -0.359
+          ]
+        ],
+        [
+          157,
+          [
+            2.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "two_lab_x1.20_y+0.40",
+      "seed": 0,
+      "stop": "replan_exhausted:no_feasible_subgoal",
+      "goal": 2.0,
+      "actual": [
+        0.642,
+        0.5307
+      ],
+      "estimate": [
+        0.6415,
+        0.5306
+      ],
+      "goal_error_m": 1.458,
+      "min_center_m": 0.3136,
+      "travel_m": 0.889,
+      "max_heading_deg": 62.6,
+      "tracking_s": 11.1,
+      "solves": 93,
+      "reused": 0,
+      "gp_updates": 112,
+      "switches": 7,
+      "yaw_reversals": 1,
+      "p95_ms": 18.34,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {},
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 91,
+        "hold_replan:no_feasible_subgoal": 20,
+        "replan_exhausted:no_feasible_subgoal": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.557,
+            0.574
+          ]
+        ],
+        [
+          76,
+          [
+            0.482,
+            0.461
+          ]
+        ],
+        [
+          95,
+          [
+            0.519,
+            0.576
+          ]
+        ],
+        [
+          109,
+          [
+            0.685,
+            0.593
+          ]
+        ],
+        [
+          120,
+          [
+            0.835,
+            0.522
+          ]
+        ],
+        [
+          141,
+          [
+            0.904,
+            0.644
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "two_lab_x1.20_y+0.40",
+      "seed": 1,
+      "stop": "scan_goal_estimate",
+      "goal": 2.0,
+      "actual": [
+        1.9643,
+        -0.011
+      ],
+      "estimate": [
+        1.9644,
+        -0.0112
+      ],
+      "goal_error_m": 0.0374,
+      "min_center_m": 0.3122,
+      "travel_m": 2.247,
+      "max_heading_deg": 62.02,
+      "tracking_s": 22.8,
+      "solves": 199,
+      "reused": 31,
+      "gp_updates": 180,
+      "switches": 11,
+      "yaw_reversals": 2,
+      "p95_ms": 17.15,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {
+        "local_kl": 7,
+        "direct_reopened": 1,
+        "cached_plan_invalid": 14
+      },
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 228,
+        "scan_goal_estimate": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            -0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.551,
+            -0.577
+          ]
+        ],
+        [
+          73,
+          [
+            0.471,
+            -0.445
+          ]
+        ],
+        [
+          80,
+          [
+            0.63,
+            -0.647
+          ]
+        ],
+        [
+          81,
+          [
+            0.444,
+            -0.504
+          ]
+        ],
+        [
+          101,
+          [
+            0.492,
+            -0.614
+          ]
+        ],
+        [
+          109,
+          [
+            0.653,
+            -0.583
+          ]
+        ],
+        [
+          111,
+          [
+            0.931,
+            -0.628
+          ]
+        ],
+        [
+          120,
+          [
+            1.053,
+            -0.569
+          ]
+        ],
+        [
+          125,
+          [
+            0.856,
+            -0.588
+          ]
+        ],
+        [
+          126,
+          [
+            1.13,
+            -0.503
+          ]
+        ],
+        [
+          136,
+          [
+            1.236,
+            -0.432
+          ]
+        ],
+        [
+          148,
+          [
+            1.356,
+            -0.411
+          ]
+        ],
+        [
+          156,
+          [
+            2.0,
+            0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "two_lab_x1.20_y-0.40",
+      "seed": 0,
+      "stop": "scan_goal_estimate",
+      "goal": 2.0,
+      "actual": [
+        1.9688,
+        0.0206
+      ],
+      "estimate": [
+        1.9692,
+        0.0208
+      ],
+      "goal_error_m": 0.0374,
+      "min_center_m": 0.3126,
+      "travel_m": 2.378,
+      "max_heading_deg": 62.54,
+      "tracking_s": 20.6,
+      "solves": 187,
+      "reused": 21,
+      "gp_updates": 167,
+      "switches": 11,
+      "yaw_reversals": 3,
+      "p95_ms": 17.14,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {
+        "cached_plan_invalid": 14,
+        "direct_reopened": 1
+      },
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 205,
+        "hold_replan:no_feasible_control": 1,
+        "scan_goal_estimate": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.541,
+            0.584
+          ]
+        ],
+        [
+          73,
+          [
+            0.472,
+            0.441
+          ]
+        ],
+        [
+          91,
+          [
+            0.471,
+            0.561
+          ]
+        ],
+        [
+          108,
+          [
+            0.669,
+            0.594
+          ]
+        ],
+        [
+          109,
+          [
+            0.572,
+            0.503
+          ]
+        ],
+        [
+          112,
+          [
+            0.708,
+            0.597
+          ]
+        ],
+        [
+          119,
+          [
+            1.006,
+            0.644
+          ]
+        ],
+        [
+          126,
+          [
+            1.113,
+            0.492
+          ]
+        ],
+        [
+          139,
+          [
+            1.249,
+            0.463
+          ]
+        ],
+        [
+          141,
+          [
+            2.0,
+            -0.0
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "two_lab_x1.20_y-0.40",
+      "seed": 1,
+      "stop": "replan_exhausted:no_feasible_subgoal",
+      "goal": 2.0,
+      "actual": [
+        0.6625,
+        -0.4912
+      ],
+      "estimate": [
+        0.6622,
+        -0.4915
+      ],
+      "goal_error_m": 1.4248,
+      "min_center_m": 0.3131,
+      "travel_m": 0.871,
+      "max_heading_deg": 62.59,
+      "tracking_s": 11.3,
+      "solves": 94,
+      "reused": 0,
+      "gp_updates": 114,
+      "switches": 4,
+      "yaw_reversals": 2,
+      "p95_ms": 18.55,
+      "events": [],
+      "event_commands": [],
+      "replan_reasons": {
+        "target_blocked": 1
+      },
+      "states": {
+        "calibrating": 50,
+        "confirming": 2,
+        "tracking": 92,
+        "hold_replan:no_feasible_subgoal": 21,
+        "replan_exhausted:no_feasible_subgoal": 1
+      },
+      "target_history": [
+        [
+          50,
+          [
+            0.489,
+            -0.472
+          ]
+        ],
+        [
+          66,
+          [
+            0.551,
+            -0.577
+          ]
+        ],
+        [
+          74,
+          [
+            0.478,
+            -0.449
+          ]
+        ],
+        [
+          93,
+          [
+            0.487,
+            -0.571
+          ]
+        ],
+        [
+          106,
+          [
+            0.659,
+            -0.575
+          ]
+        ],
+        [
+          109,
+          [
+            0.771,
+            -0.486
+          ]
+        ],
+        [
+          122,
+          [
+            0.875,
+            -0.561
+          ]
+        ]
+      ]
+    }
+  ]
+}

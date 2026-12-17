@@ -49,3 +49,5 @@ Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dha
 [Stage 2B multi-obstacle development](mentorpi/stage2b/) contains the separate `MentorPiStage2B.pyz`, explicit experimental source overlays, offline regression and scenario tests, and [paper differences](mentorpi/stage2b/PAPER_DIFFERENCES.md). This is not a new hardware result; Align remains the single-obstacle hardware baseline.
 
 [Stage 2B reversal follow-up](mentorpi/stage2b_reversal/) is a separate experimental candidate for the observed slew-rate zero crossing; the prior Stage 2B package remains intact.
+
+[Stage 2B reversal V2](mentorpi/stage2b_reversal_v2/) extends the qualified transition and tests doubled NMPC subgoal tracking costs. **Dry-route only**: offline results identify five previously successful goal cases that now safely stop.
