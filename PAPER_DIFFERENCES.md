@@ -39,3 +39,7 @@ The controlled ablation retained the original weights in a second archive (same 
 ## Stage 2B Fit convergence follow-up (18 December)
 
 [Fit paper differences](mentorpi/stage2b_fit/PAPER_DIFFERENCES.md) describe the reported update-only registration rejection after a single-box detour, previous accepted yaw-seed retry, and bounded zero-command convergence hold. No GP, KL, NMPC, hard safety or goal tolerance change. [Offline results](mentorpi/stage2b_fit/results.json): 39/39 arrivals, 12/12 expected protective stops, 9/9 stress arrivals, 17/18 lagged/noisy arrivals (same scan-overlap exception as parent); all focused and seven inherited suites passed. The firmware and lab hardware replay are unverified.
+
+## Stage 2B Heading recovery follow-up
+
+[Heading recovery](mentorpi/stage2b_heading/PAPER_DIFFERENCES.md) separates the nominal +/-80 deg planning envelope from the measured +/-85 deg hard excursion, allowing only bounded stopped inward correction outside the nominal envelope. Hard clearance, visibility, motor and emergency protections unchanged. Broad angular-tail tightening rejected (37/39 ordinary arrivals, 16/18 lagged). Selected candidate: 39/39 ordinary arrivals, 12/12 protective stops, 9/9 stress, 17/18 lagged/noisy, seven inherited tests and focused overshoot tests. No actual scan replay. See [results](mentorpi/stage2b_heading/results.json).
