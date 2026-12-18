@@ -35,3 +35,7 @@ The controlled ablation retained the original weights in a second archive (same 
 ## Stage 2B LabAudit (18 December)
 
 [LabAudit paper differences](mentorpi/stage2b_audit/PAPER_DIFFERENCES.md) describe the per-module audit, raw-supported fallback, bounded stopped recovery, separation of extra planning cushion from hard physical safety, short anchored scan-registration bridge and direct motor topology gate. The 4x and 16x tracking cost ablations favor retaining 10/90 for reliability. Offline results: 51/51 acceptance, 6/6 added two-box, 9/9 stress, 17/18 lagged/noisy wider-room goals. Hardware validation remains pending.
+
+## Stage 2B Fit convergence follow-up (18 December)
+
+[Fit paper differences](mentorpi/stage2b_fit/PAPER_DIFFERENCES.md) describe the reported update-only registration rejection after a single-box detour, previous accepted yaw-seed retry, and bounded zero-command convergence hold. No GP, KL, NMPC, hard safety or goal tolerance change. [Offline results](mentorpi/stage2b_fit/results.json): 39/39 arrivals, 12/12 expected protective stops, 9/9 stress arrivals, 17/18 lagged/noisy arrivals (same scan-overlap exception as parent); all focused and seven inherited suites passed. The firmware and lab hardware replay are unverified.

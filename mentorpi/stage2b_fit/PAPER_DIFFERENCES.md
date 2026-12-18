@@ -1,0 +1,9 @@
+# Stage 2B Fit convergence follow-up
+
+Parent: LabAudit dd09e9f5a86a3a6ddb842f640da35f62a8667ff4. Align and LabAudit remain frozen. Paper core III.A–C (A-VSGP, KL, subgoal geometry, NMPC costs/constraints) unchanged. Platform-specific registration correction only.
+
+Hardware report: 1.4 m clear reached [1.362,0.002] scan estimate. Stationary box initially selected right; later direct goal reopened, estimated [1.037,-0.353]. Two scan registrations exhausted ten iterations with final updates 0.00571 and 0.007618, translation shifts 12.92 and 12.54 mm, median residuals 12.0 and 13.91 mm. Only the convergence gate failed (0.003); 240/251 inliers. First triggered FIT_PAUSE, second terminal scan_inconsistent before three settled accepted scans. Logs alone do not establish cause, pose accuracy, or actual obstacle clearance.
+
+- Retry the original fixed-frame fit once with the previous **accepted** yaw correction for update-only rejection, using existing ±3° seed bound and *all* original acceptance checks. If both fits fail the seed is cleared as before; no failed-fit pose or angular correction is accepted.
+- Once the existing one-second zero-output fit hold is entered specifically for update-only rejection, additional update-only rejects may reset the settled-frame count within that same timeout; three consecutive fresh, accepted and settled frames remain required. No second hold episode, no continuation after residual/shift/overlap failure during this extended hold, no IMU peak bypass. Existing hard yaw, visibility, clearance, motion, travel and freshness limits retained. Add the same prior-command braking intrusion gate used in motion mismatch holds.
+- Open issue: no raw hardware scans supplied; real fit recovery unproven. Do not treat a rejected fit or synthetic result as a measured real pose.
