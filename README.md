@@ -57,3 +57,5 @@ The same V2 transition fix is also packaged with the original cost weights: `Men
 [Stage 2B resilience experiment](mentorpi/stage2b_resilient/) addresses low-positive motion discrepancy, qualified shorter subgoals, alternate NMPC target and observed outer-side congestion. All hard guards are retained; terminal-only weight doubling was selected by offline comparison.
 
 [Stage 2B side-commitment experiment](mentorpi/stage2b_commitment/) addresses the reported repeated side changes and second verified zero-crossing. Offline candidate, with unchanged collision and emergency-stop protections; real robot performance is unverified.
+
+[Stage 2B LabAudit — 18 December](mentorpi/stage2b_audit/) contains the audited experimental executable, [lab runbook](mentorpi/stage2b_audit/LAB_RUNBOOK.md), paper comparison, tests and results. No changes to the frozen Align baseline. Offline evidence only.

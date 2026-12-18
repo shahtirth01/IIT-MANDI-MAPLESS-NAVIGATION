@@ -31,3 +31,7 @@ The controlled ablation retained the original weights in a second archive (same 
 ## Stage 2B side-commitment experiment
 
 [Side-commitment notes](mentorpi/stage2b_commitment/PAPER_DIFFERENCES.md) document a soft side-switch cost and bounded, freshly verified yaw zero-crossing holds after the reported multi-obstacle failure. The original safety limits and terminal-only doubled cost are retained. Offline: 51/51 ordinary cases, six approximate two-box goals, eight of nine stress goals; actual robot validation is still pending. The failed high-noise stress case still stops safely.
+
+## Stage 2B LabAudit (18 December)
+
+[LabAudit paper differences](mentorpi/stage2b_audit/PAPER_DIFFERENCES.md) describe the per-module audit, raw-supported fallback, bounded stopped recovery, separation of extra planning cushion from hard physical safety, short anchored scan-registration bridge and direct motor topology gate. The 4x and 16x tracking cost ablations favor retaining 10/90 for reliability. Offline results: 51/51 acceptance, 6/6 added two-box, 9/9 stress, 17/18 lagged/noisy wider-room goals. Hardware validation remains pending.
