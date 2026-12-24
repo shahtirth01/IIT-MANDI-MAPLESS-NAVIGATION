@@ -1,0 +1,676 @@
+{
+  "matrix": {
+    "counts": {
+      "scan_goal_estimate": 39,
+      "proximity_hard": 3,
+      "braking_intrusion": 3,
+      "replan_exhausted:goal_clearance": 3,
+      "replan_exhausted:no_feasible_subgoal": 2,
+      "replan_exhausted:no_feasible_control": 1
+    },
+    "min_center_m": 0.3096,
+    "cases": [
+      {
+        "name": "clear_140",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0394,
+        "min_center_m": 10.0,
+        "switches": 12
+      },
+      {
+        "name": "clear_140",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0389,
+        "min_center_m": 10.0,
+        "switches": 10
+      },
+      {
+        "name": "clear_140",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 10.0,
+        "switches": 9
+      },
+      {
+        "name": "single_140",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0389,
+        "min_center_m": 0.3096,
+        "switches": 8
+      },
+      {
+        "name": "single_140",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0386,
+        "min_center_m": 0.3122,
+        "switches": 8
+      },
+      {
+        "name": "single_140",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.036,
+        "min_center_m": 0.3199,
+        "switches": 24
+      },
+      {
+        "name": "clear_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 10.0,
+        "switches": 6
+      },
+      {
+        "name": "clear_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.04,
+        "min_center_m": 10.0,
+        "switches": 4
+      },
+      {
+        "name": "clear_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 10.0,
+        "switches": 4
+      },
+      {
+        "name": "clear_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0378,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "clear_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0388,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "clear_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0399,
+        "min_center_m": 10.0,
+        "switches": 8
+      },
+      {
+        "name": "two_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.039,
+        "min_center_m": 0.3101,
+        "switches": 7
+      },
+      {
+        "name": "two_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0398,
+        "min_center_m": 0.3114,
+        "switches": 9
+      },
+      {
+        "name": "two_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0391,
+        "min_center_m": 0.3156,
+        "switches": 17
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0394,
+        "min_center_m": 0.3155,
+        "switches": 16
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.039,
+        "min_center_m": 0.3145,
+        "switches": 19
+      },
+      {
+        "name": "two_staggered_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.3156,
+        "switches": 18
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0399,
+        "min_center_m": 0.3116,
+        "switches": 11
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0373,
+        "min_center_m": 0.3106,
+        "switches": 20
+      },
+      {
+        "name": "two_same_side_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0394,
+        "min_center_m": 0.3117,
+        "switches": 11
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0401,
+        "min_center_m": 0.3103,
+        "switches": 13
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0398,
+        "min_center_m": 0.3098,
+        "switches": 14
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.3156,
+        "switches": 17
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.3103,
+        "switches": 10
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0395,
+        "min_center_m": 0.3098,
+        "switches": 12
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0382,
+        "min_center_m": 0.3156,
+        "switches": 15
+      },
+      {
+        "name": "insert_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0382,
+        "min_center_m": 0.3121,
+        "switches": 14
+      },
+      {
+        "name": "insert_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0384,
+        "min_center_m": 0.3121,
+        "switches": 11
+      },
+      {
+        "name": "insert_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0395,
+        "min_center_m": 0.3119,
+        "switches": 8
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0333,
+        "min_center_m": 0.3348,
+        "switches": 5
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0379,
+        "min_center_m": 0.3343,
+        "switches": 3
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0393,
+        "min_center_m": 0.3346,
+        "switches": 14
+      },
+      {
+        "name": "remove_170",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0369,
+        "min_center_m": 0.5202,
+        "switches": 1
+      },
+      {
+        "name": "remove_170",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.04,
+        "min_center_m": 0.5212,
+        "switches": 1
+      },
+      {
+        "name": "remove_170",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0374,
+        "min_center_m": 0.5267,
+        "switches": 1
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 1.13,
+        "switches": 14
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 1.13,
+        "switches": 0
+      },
+      {
+        "name": "goal_block_remove",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.039,
+        "min_center_m": 1.13,
+        "switches": 0
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 0,
+        "stop": "proximity_hard",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 1,
+        "stop": "proximity_hard",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "hard_stop_140",
+        "seed": 2,
+        "stop": "proximity_hard",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 0,
+        "stop": "braking_intrusion",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 1,
+        "stop": "braking_intrusion",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "brake_stop_140",
+        "seed": 2,
+        "stop": "braking_intrusion",
+        "goal_error_m": 1.18,
+        "min_center_m": 10.0,
+        "switches": 0
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 0,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "switches": 0
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 1,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "switches": 0
+      },
+      {
+        "name": "goal_block_persistent",
+        "seed": 2,
+        "stop": "replan_exhausted:goal_clearance",
+        "goal_error_m": 1.18,
+        "min_center_m": 1.13,
+        "switches": 0
+      },
+      {
+        "name": "wall",
+        "seed": 0,
+        "stop": "replan_exhausted:no_feasible_subgoal",
+        "goal_error_m": 1.0469,
+        "min_center_m": 0.3315,
+        "switches": 6
+      },
+      {
+        "name": "wall",
+        "seed": 1,
+        "stop": "replan_exhausted:no_feasible_control",
+        "goal_error_m": 1.0492,
+        "min_center_m": 0.329,
+        "switches": 8
+      },
+      {
+        "name": "wall",
+        "seed": 2,
+        "stop": "replan_exhausted:no_feasible_subgoal",
+        "goal_error_m": 1.0511,
+        "min_center_m": 0.3326,
+        "switches": 6
+      }
+    ]
+  },
+  "stress": {
+    "counts": {
+      "scan_goal_estimate": 9
+    },
+    "min_center_m": 0.3107,
+    "cases": [
+      {
+        "name": "three_200",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0361,
+        "min_center_m": 0.3168,
+        "switches": 26
+      },
+      {
+        "name": "three_200",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0381,
+        "min_center_m": 0.3109,
+        "switches": 24
+      },
+      {
+        "name": "three_200",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0373,
+        "min_center_m": 0.3131,
+        "switches": 10
+      },
+      {
+        "name": "two_dynamic_200",
+        "seed": 3,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 0.3138,
+        "switches": 17
+      },
+      {
+        "name": "two_dynamic_cycle_200",
+        "seed": 4,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0403,
+        "min_center_m": 0.3183,
+        "switches": 19
+      },
+      {
+        "name": "insert_170",
+        "seed": 5,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 0.3116,
+        "switches": 6
+      },
+      {
+        "name": "insert_remove_170",
+        "seed": 6,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0383,
+        "min_center_m": 0.3418,
+        "switches": 3
+      },
+      {
+        "name": "two_200",
+        "seed": 7,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0389,
+        "min_center_m": 0.3141,
+        "switches": 15
+      },
+      {
+        "name": "single_140",
+        "seed": 8,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0376,
+        "min_center_m": 0.3107,
+        "switches": 23
+      }
+    ]
+  },
+  "lagged": {
+    "counts": {
+      "scan_goal_estimate": 17,
+      "scan_overlap": 1
+    },
+    "min_center_m": 0.311,
+    "cases": [
+      {
+        "name": "wide_single",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0369,
+        "min_center_m": 0.3132,
+        "switches": 7
+      },
+      {
+        "name": "wide_single",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0389,
+        "min_center_m": 0.313,
+        "switches": 9
+      },
+      {
+        "name": "wide_single",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0402,
+        "min_center_m": 0.3283,
+        "switches": 12
+      },
+      {
+        "name": "wide_two_left",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0384,
+        "min_center_m": 0.3134,
+        "switches": 22
+      },
+      {
+        "name": "wide_two_left",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0387,
+        "min_center_m": 0.3129,
+        "switches": 29
+      },
+      {
+        "name": "wide_two_left",
+        "seed": 2,
+        "stop": "scan_overlap",
+        "goal_error_m": 0.04,
+        "min_center_m": 0.3265,
+        "switches": 16
+      },
+      {
+        "name": "wide_two_right",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0379,
+        "min_center_m": 0.3117,
+        "switches": 6
+      },
+      {
+        "name": "wide_two_right",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0403,
+        "min_center_m": 0.3125,
+        "switches": 12
+      },
+      {
+        "name": "wide_two_right",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0402,
+        "min_center_m": 0.3162,
+        "switches": 32
+      },
+      {
+        "name": "wide_two_stagger",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0391,
+        "min_center_m": 0.3183,
+        "switches": 22
+      },
+      {
+        "name": "wide_two_stagger",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0375,
+        "min_center_m": 0.3161,
+        "switches": 15
+      },
+      {
+        "name": "wide_two_stagger",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.324,
+        "switches": 17
+      },
+      {
+        "name": "sudden",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0371,
+        "min_center_m": 0.3199,
+        "switches": 33
+      },
+      {
+        "name": "sudden",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0401,
+        "min_center_m": 0.311,
+        "switches": 12
+      },
+      {
+        "name": "sudden",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0377,
+        "min_center_m": 0.3283,
+        "switches": 15
+      },
+      {
+        "name": "insert_remove",
+        "seed": 0,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0385,
+        "min_center_m": 0.3485,
+        "switches": 18
+      },
+      {
+        "name": "insert_remove",
+        "seed": 1,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0396,
+        "min_center_m": 0.3572,
+        "switches": 6
+      },
+      {
+        "name": "insert_remove",
+        "seed": 2,
+        "stop": "scan_goal_estimate",
+        "goal_error_m": 0.0371,
+        "min_center_m": 0.4292,
+        "switches": 8
+      }
+    ]
+  },
+  "archive_sha256": "d7786a5d36e333ae8c62a22551641197191a28bafd025a6694004d640ef5625e",
+  "focus": {
+    "transient_two_updates": "scan_goal_estimate",
+    "persistent_updates": "fit_pause_limit",
+    "residual_failure": "scan_inconsistent",
+    "hold_intrusion": "proximity_hard",
+    "second_episode": "scan_inconsistent",
+    "braking_intrusion": "braking_intrusion",
+    "warm_seed_only": true
+  },
+  "inherited_passed": [
+    "test_sync",
+    "test_yaw",
+    "relay_test",
+    "adapter_test",
+    "test_overlap",
+    "test_rejection",
+    "test_routes"
+  ],
+  "limitations": "Synthetic simulation and fault injection, not actual raw scan replay or proof of hardware safety."
+}

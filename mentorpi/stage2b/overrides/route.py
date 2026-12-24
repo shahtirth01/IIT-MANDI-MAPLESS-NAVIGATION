@@ -1,0 +1,259 @@
+"""Planar A-VSGP, feasible angular sectors and intermittent NMPC."""
+from types import SimpleNamespace
+import numpy as np
+from scipy.spatial import cKDTree
+from planner import (AVSGP, DT, LIMIT, N_C, R_OC, ZERO, norm, rotation,
+                     segment_clearance, threadpool_limits, unit)
+from lab_limits import MAX_HEADING
+from nmpc import SAFE, RESERVE, feasible, optimize, wrap, goal_funnel
+from escape import coverage_gaps
+from visibility import Visibility
+
+
+
+def direct_available(tree, vis, goal, heading):
+    return (norm(goal)<=R_OC and abs(wrap(heading+np.arctan2(goal[1],goal[0])))<=MAX_HEADING
+            and segment_clearance(tree,ZERO[:2],goal)>=RESERVE and vis.segment(goal[None])[0])
+
+
+def select(tree, vis, gp, goal, previous, heading, pos, info):
+    """Paper III.B. Angles and candidate coordinates are body relative."""
+    direct = segment_clearance(tree,ZERO[:2],goal)
+    info['direct_m'] = float(direct)
+    if direct_available(tree,vis,goal,heading):
+        return goal.copy()
+    # The true objective is the existing 4 cm goal disk, not exact center
+    # coincidence. Near it, a forward-only robot can sometimes reach a point
+    # inside the disk even if the center bearing lies beyond +/-80 degrees.
+    # The main goal is never moved and the original goal check remains.
+    remaining=float((rotation(heading)@goal)[0])
+    if norm(goal)<.20:
+        near=goal+.028*unit(np.arange(24)*np.pi/12)
+        world=near@rotation(heading).T+pos
+        clear=segment_clearance(tree,ZERO[:2],near)>=RESERVE
+        valid=(clear&vis.segment(near)&(abs(np.arctan2(world[:,1]-pos[1],world[:,0]-pos[0]))<=MAX_HEADING)
+               &(abs(world[:,1])<=.65)&goal_funnel(near,heading,pos[1],remaining))
+        if valid.any():
+            score=norm(near,axis=1)+.03*abs(np.arctan2(near[:,1],near[:,0]))
+            score[~valid]=np.inf
+            info['goal_region_capture']=True
+            return near[score.argmin()]
+    # Sample contiguous spans of the uncertainty-adjusted angular profile.
+    theta = np.deg2rad(np.arange(-150.,151.,2.))
+    rays = unit(theta)
+    mu,var = gp.predict(gp.features(rays))
+    free = np.clip(R_OC-mu-1.5*np.sqrt(var),0.,R_OC)
+    candidates = []
+    spans=[]
+    for length in ((.68,.46,.32,.20,.12) if remaining<.70 else (.68,.46,.32)):
+        good = free>=length+SAFE
+        edges = np.flatnonzero(np.diff(np.r_[False,good,False]))
+        for l,h in edges.reshape(-1,2):
+            width = length*(theta[h-1]-theta[l])
+            count = int(width/(.171+.08))
+            if count<1:
+                continue
+            spans.append((length,l,h))
+            mid=(l+h-1)//2
+            candidates.append(length*rays[mid])
+            # Include the goal bearing within any verified interval. This
+            # avoids a discretization bias against short straight advances.
+            bearing=np.arctan2(goal[1],goal[0])
+            if theta[l]<=bearing<=theta[h-1]:
+                candidates.append(length*unit(bearing))
+            if count>=3:
+                idx=np.rint(np.linspace(l,h-1,2*count+1)[1:-1]).astype(int)
+                candidates.extend(length*rays[idx])
+    def evaluate(points):
+        clearance=segment_clearance(tree,ZERO[:2],points)
+        world=points@rotation(heading).T+pos
+        visible=vis.segment(points)
+        clear=clearance>=RESERVE
+        lateral=abs(world[:,1])<=.65
+        facing=abs(np.arctan2(world[:,1]-pos[1],world[:,0]-pos[0]))<=MAX_HEADING
+        valid=visible&clear&lateral&facing&goal_funnel(points,heading,pos[1],remaining)
+        counts=[len(points)]+[int(m.sum()) for m in
+                              (visible,clear,lateral,facing,valid)]
+        return valid,clearance,counts
+
+    if not candidates:
+        info['sector_search']={'reason':'no_qualified_GP_span'}
+        return None
+    pts=np.array(candidates)
+    valid,clearance,counts=evaluate(pts)
+    if not valid.any():
+        # Only revisit bearings in already-qualified sectors. The same
+        # visibility, clearance, lateral and heading checks still apply.
+        pts=np.concatenate([length*rays[l:h] for length,l,h in spans])
+        valid,clearance,expanded=evaluate(pts)
+        info['sector_search']={'sparse':counts,'dense':expanded}
+        if not valid.any():
+            return None
+    # Eq. 8 clearance term only. Magnitude of bearing error avoids a sign bias.
+    terrain=(SAFE/(clearance+1.e-6))**2
+    distance=norm(pts-goal,axis=1)
+    direction=abs(np.arctan2(pts[:,1],pts[:,0]))
+    switch=norm(pts-previous,axis=1) if previous is not None else np.zeros(len(pts))
+    costs=np.column_stack([terrain,distance,direction,switch])
+    score=costs@np.array([.28,1.,.08,.28])
+    score[~valid]=np.inf
+    k=score.argmin()
+    info.update(candidates=int(valid.sum()),terms=costs[k].tolist())
+    return pts[k]
+
+
+class Route:
+    def __init__(self,mode):
+        self.threads=threadpool_limits(limits=1,user_api='blas')
+        self.gp=AVSGP()
+        self.goal=np.array([1.2,0.])
+        self.escape=SimpleNamespace(mode='ready',sides='-')
+        self.diagnostics={}
+        self.coverage_history=[]
+        self.rng=np.random.default_rng(74)
+        self.solves=self.reused=self.subgoal_switches=self.hold_resets=0
+        self.motors_enabled=True
+        self.target=self.plan=self.spin=None
+        self.last=ZERO.copy()
+        self.last_time=None
+        self.direct_open=None
+        self.invalidations=0
+        self.geometry_refreshes=0
+
+    def stop(self,reason):
+        self.last=ZERO.copy()
+        self.plan=self.spin=None
+        self.hold_resets+=1
+        return self.last.copy(),reason
+
+    def step(self,pos,hits,active=True,measured=None,scan_time=None,heading=0.,gyro_rate=0.):
+        info=self.diagnostics={}
+        if not np.isfinite(heading) or abs(heading)>MAX_HEADING:
+            return self.stop('heading_drift')
+        if len(hits)<120 or not np.isfinite(hits).all():
+            return self.stop('invalid_scan')
+        r=norm(hits,axis=1)
+        if r.min()<SAFE:
+            return self.stop('proximity_hard')
+        if measured is not None and abs(measured[1])>.015:
+            return self.stop('unexpected_strafe')
+        front=r[(hits[:,0]>0)&(abs(hits[:,1])<.21)]
+        info['front_m']=float(front.min()) if len(front) else None
+        if self.spin is not None and self.motors_enabled:
+            t,h,sign=self.spin
+            progress=sign*(heading-h)
+            if progress<-.025:
+                return self.stop('opposite_yaw')
+            if scan_time-t>=1.5:
+                if progress<.035:
+                    return self.stop('yaw_unverified')
+                self.spin=None
+        R=rotation(heading)
+        goal=(self.goal-pos)@R
+        remaining=float(self.goal[0]-pos[0])
+        if norm(goal)<.040:
+            return self.stop('scan_goal_estimate')
+        tree=cKDTree(hits)
+        vis=Visibility(hits)
+        gap=vis.max_gap
+        info["gap_bearing_deg"]=round(vis.gap_bearing,2)
+        info['largest_gap_deg']=float(np.rad2deg(gap))
+        if not vis.check(np.zeros(2),0.):
+            return self.stop('unobserved_footprint')
+        if hasattr(self,'arc'):
+            return self.arc.command(self,pos,heading,tree,vis,scan_time,active)
+        # Raw observations always outrank the GP and a previously chosen goal.
+        old_target=self.target
+        previous=None if old_target is None else (old_target-pos)@R
+        direct=direct_available(tree,vis,goal,heading)
+        opened=self.direct_open is False and direct
+        self.direct_open=bool(direct)
+        blocked=previous is not None and segment_clearance(tree,ZERO[:2],previous)<RESERVE
+        hidden=previous is not None and not vis.segment(previous[None])[0]
+        goal_blocked=tree.query(goal)[0]<RESERVE
+        invalid=bool(blocked or hidden)
+        if invalid:
+            self.invalidations+=1
+            self.target=self.plan=None
+            previous=None  # no switch-cost attraction to unsafe subgoal
+        if opened:
+            self.plan=None  # a clear main-goal connection wins immediately
+        # A sudden intrusion inside the *previous command's* stopping corridor
+        # cannot safely be resolved by just planning a different future input.
+        # Latch a stop rather than automatically restarting in that case.
+        speed=max(float(self.last[0]),float(measured[0]) if measured is not None else 0.)
+        if active and speed>0:
+            brake=speed*(.55+speed/.8)
+            # Include a conservative lateral curvature allowance for the old turn.
+            drift=brake*max(abs(self.last[2]),abs(gyro_rate))*(.55+speed/.4)
+            if segment_clearance(tree,ZERO[:2],np.array([brake,0.]))<SAFE+drift:
+                info['replan_reason']='braking_intrusion'
+                return self.stop('braking_intrusion')
+        force=bool(blocked or opened or goal_blocked and not getattr(self,'goal_blocked',False))
+        self.goal_blocked=bool(goal_blocked)
+        if force:self.geometry_refreshes+=1
+        changed=self.gp.observe(hits/r[:,None],r,scan_time,force=force)
+        info.update(updated=changed,local_kl=self.gp.local_kl,gp_update_reason=self.gp.update_reason,
+                    target_invalidated=invalid,goal_blocked=bool(goal_blocked),direct_open=bool(direct))
+        if blocked:info['replan_reason']='target_blocked'
+        elif hidden:info['replan_reason']='target_unobserved'
+        elif opened:info['replan_reason']='direct_reopened'
+        elif self.gp.update_reason=='local_kl':info['replan_reason']='local_kl'
+        if goal_blocked:
+            self.target=self.plan=None
+            info['replan_reason']='goal_blocked'
+            return self.stop('goal_clearance')
+        target=previous
+        # Every scan revalidates residual motion even when average KL is low.
+        valid_plan=(not changed and not opened and self.plan is not None and len(self.plan)>0 and target is not None
+                    and norm(target)>.08 and not invalid
+                    and feasible(tree,vis,self.plan[None],heading,pos[1],target,remaining)[0][0])
+        reuse=(not changed and not opened and valid_plan
+               and abs(scan_time-self.last_time-DT)<.045)
+        if not changed and not opened and not valid_plan and self.plan is not None and len(self.plan)>0:
+            info.setdefault('replan_reason','cached_plan_invalid')
+        if reuse:
+            self.reused+=1
+            info['control']='reuse'
+        else:
+            target=select(tree, vis,self.gp,goal,target,heading,pos,info)
+            if target is None:
+                return self.stop('no_feasible_subgoal')
+            new=pos+R@target
+            if old_target is not None and norm(new-old_target)>.12:
+                self.subgoal_switches+=1
+            self.target=new
+            self.solves+=1
+            solution=optimize(tree,vis,target,self.last[[0,2]],heading,pos[1],self.rng,remaining)
+            if solution is None:
+                return self.stop('no_feasible_control')
+            # Bound open-loop execution to Nc samples (Section IV).
+            self.plan=solution[:N_C]
+            info['control']='solve'
+        info['subgoal']=self.target.round(3).tolist()
+        info['invalidations']=self.invalidations
+        info['geometry_refreshes']=self.geometry_refreshes
+        v,w=self.plan[0]
+        self.plan=self.plan[1:]
+        return self.dispatch(v,w,gap,hits,scan_time,heading,tree,info)
+
+    def dispatch(self,v,w,gap,hits,scan_time,heading,tree,info):
+        if abs(w)>1e-6 and gap>np.deg2rad(20):
+            return self.stop('turn_gap')
+        if v>0:
+            end=np.array([v*(.55+v/.8),0.])
+            gaps=coverage_gaps(hits,0.,SAFE+norm(end),end=end)
+            if gaps is None or gaps:
+                return self.stop('leading_gap_stop')
+        if v<1.e-6 and abs(w)<1.e-6:
+            return self.stop('no_progress')
+        if abs(w)>=.05 and self.motors_enabled:
+            if self.spin is None or self.spin[2]*w<0:
+                self.spin=scan_time,heading,np.sign(w)
+        else:
+            self.spin=None
+        self.last_time=scan_time
+        self.last=np.array([v,0.,w])
+        self.escape.mode='left' if w>.01 else 'right' if w<-.01 else 'forward'
+        info['selected_margin_m']=float(tree.query([0.,0.])[0]-LIMIT)
+        return self.last.copy(),'tracking'
