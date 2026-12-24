@@ -1,0 +1,12 @@
+# Superseded local build outputs, relative to this directory only.
+/stage2b/MentorPiStage2B.pyz
+/stage2b_150g/MentorPiStage2BRelaxedRetreat150g.pyz
+/stage2b_audit/MentorPiStage2BLabAudit.pyz
+/stage2b_commitment/MentorPiStage2BCommitment.pyz
+/stage2b_fit/MentorPiStage2BFit.pyz
+/stage2b_heading/MentorPiStage2BHeading.pyz
+/stage2b_resilient/MentorPiStage2BResilient.pyz
+/stage2b_reversal/MentorPiStage2BReversal.pyz
+/stage2b_reversal_v2/MentorPiStage2BReversalV2.pyz
+/stage2b_reversal_v2/MentorPiStage2BReversalV2BaseWeights.pyz
+/tile_waypoints/MentorPiStage2BTileWaypoints.pyz

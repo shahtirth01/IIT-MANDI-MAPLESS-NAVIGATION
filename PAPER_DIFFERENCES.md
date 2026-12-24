@@ -1,5 +1,12 @@
 # Implementation notes
 
+## Tile navigation and shadow comparison
+
+- **III.B–C, equations 8–14.** The lab wrapper supplies successive absolute tile targets to test multi-leg navigation. The 0.15 m endpoint clearance check is separate from braking and trajectory checks. The planner registered both arrivals on the (10, 10) to (10, 18) trial. Physical endpoint accuracy remains unmeasured.
+- **IV, evaluation.** A parallel scan matcher compares localization against the baseline without feeding corrections to the controller. This isolates estimator differences during extended dead reckoning. The two estimates ended about 0.93 m apart in the recorded shadow run. That separation measures disagreement, not absolute accuracy. Closed-loop validation remains open.
+
+## Earlier profiles
+
 The [simulation record](simulation/PAPER_DIFFERENCES.md) covers terrain generation, sensor models, recovery and evaluation against the supplied manuscript. The [Align development record](mentorpi/PAPER_DIFFERENCES.md) is preserved byte for byte with the lab archive. Later entries supersede earlier profiles. See the [current hardware limits](mentorpi/README.md) for the frozen configuration.
 
 | Paper section | MentorPi implementation | Scope and evidence |

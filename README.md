@@ -2,6 +2,29 @@
 
 This project studies how a robot can reach a goal using local sensor readings without building a global map. The terrain simulator and the MentorPi lab implementation share a research question but use different sensors and motion models.
 
+## MentorPi lab milestones
+
+The current route uses [tile waypoints](mentorpi/tile_waypoints/) on a 0.60 m grid. The robot starts at (0, 0) facing +Y, with +X to its right. Both waypoint coordinates are absolute.
+
+| Milestone | Tested package | Scope |
+|---|---|---|
+| Single obstacle | [Align](mentorpi/MentorPiAlign.pyz) | Frozen baseline and offline regression reference |
+| Multiple obstacles | [GapCorridorLog](mentorpi/stage2b_gap_corridor_log/MentorPiStage2BRelaxedGapCorridorLog.pyz) | Selected obstacle avoidance baseline with side-switch logging |
+| Tile route | [TileWaypoints15cm](mentorpi/tile_waypoints/MentorPiStage2BTileWaypoints15cm.pyz) | Planner registered arrival at (10, 10) and (10, 18). The 15 cm check applies to obstacle clearance at the goal. |
+| Live plots and localization comparison | [Shadow](mentorpi/tile_waypoints/MentorPiShadow.pyz) | The shadow estimate is observation-only. The package also contains the baseline planner and motor guard. |
+
+The project proceeds from 3D simulation with MentorPi constraints through planar validation to supervised lab runs. LiDAR and depth fusion remains future work. See [implementation notes](PAPER_DIFFERENCES.md) for validation limits.
+
+### Earlier experiments
+
+The stage directories retain their source, tests and research notes. Some historical builders require exact parent archives. From a full clone, use a separate checkout for those instructions and tests. This also recovers 150g and the first tile build.
+
+```sh
+git worktree add --detach ../mentorpi-history 3b9e8fe173361f87ee3eb79fe306a834082962c7
+```
+
+## Baseline references
+
 | Start here | What you will find |
 |---|---|
 | [MentorPi Align](mentorpi/) | ROS 2 Humble controller, frozen Python application, source and offline tests |
