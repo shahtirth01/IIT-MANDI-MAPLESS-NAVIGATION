@@ -1,0 +1,26 @@
+{
+  "decisions": 538,
+  "plot_time_origin_sim_s": 147.803,
+  "plots": [
+    "01_linear_velocity.png",
+    "02_angular_velocity.png",
+    "04_nmpc_cost.png",
+    "07_subgoal_selection_xy.png",
+    "11_planning_latency.png",
+    "21_position_error.png",
+    "23_lidar_scan_history.png"
+  ],
+  "skipped": [
+    "03_lateral_velocity: unavailable in supplied logs"
+  ],
+  "scan_label": "Recorded LiDAR",
+  "raw_scans": 538,
+  "ground_truth_match_count": 537,
+  "notes": [
+    "Each plot is an independent PNG.",
+    "All timing is from recorded fields: solve_ms is controller-step planning time, wall_s is measured wall time before decision publication, sensor ages and intervals are simulation time.",
+    "Gazebo evaluator speed and angular-speed fields are magnitudes; requests/estimates are signed.",
+    "Nonfinite costs are gaps, never zeros. Missing data are skipped.",
+    "LiDAR display cap changes plots only, never the control algorithm."
+  ]
+}

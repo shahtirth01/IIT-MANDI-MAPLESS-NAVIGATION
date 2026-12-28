@@ -17,6 +17,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+RESEARCH_PLOTS = {"01_linear_velocity", "02_angular_velocity", "04_nmpc_cost", "07_subgoal_selection_xy", "11_planning_latency", "21_position_error", "23_lidar_scan_history"}
+
 COLORS = ("#175ca8", "#e07a22", "#078064", "#8b5fbf", "#be3942")
 plt.rcParams.update({"font.size": 11, "axes.titlesize": 14,
                      "axes.labelsize": 11, "figure.dpi": 130,
@@ -129,6 +131,8 @@ class Plotter:
                                 for j in range(1,7)])
             gm[~valid]=np.nan
             self.gt_match=gm
+            # Ignore post-run idle evaluator recording in time-series plots.
+            self.gt=g[(g[:,0]>=self.ts[0]) & (g[:,0]<=self.ts[-1])]
 
     def series(self,key):
         return np.array([finite(get(r,key)) for r in self.rows])
@@ -143,6 +147,8 @@ class Plotter:
         if equal: ax.set_aspect("equal",adjustable="datalim")
         return fig,ax
     def save(self,fig,name):
+        if getattr(self.a,"research_only",False) and name not in RESEARCH_PLOTS:
+            plt.close(fig); return
         path=self.out/(name+".png")
         fig.tight_layout()
         fig.savefig(path,dpi=180,bbox_inches="tight",facecolor="white")
@@ -219,8 +225,16 @@ class Plotter:
                   [("Generated",self.t,self.series("cand.n_cand")),("Rejected by planner",self.t,self.series("cand.n_rej"))])
 
     def latency(self):
-        self.line("11_planning_latency","Controller planning elapsed time","Wall time (ms)",
-                  [("solve_ms (controller step)",self.t,self.series("solve_ms"))])
+        if getattr(self.a,"research_only",False):
+            self.line("11_planning_latency","Planning runtime and sensor sample age","Duration (ms)",
+                      [("Planning step (wall time)",self.t,np.where(self.series("solve_ms")>0,self.series("solve_ms"),np.nan)),
+                       ("Before publication (wall time)",self.t,1000*self.series("wall_s")),
+                       ("LiDAR age (sim time)",self.t,1000*self.series("scan_age")),
+                       ("Odometry age (sim time)",self.t,1000*self.series("odom_age")),
+                       ("IMU age (sim time)",self.t,1000*self.series("imu_age"))])
+        else:
+            self.line("11_planning_latency","Controller planning elapsed time","Wall time (ms)",
+                      [("solve_ms (controller step)",self.t,self.series("solve_ms"))])
         self.line("12_control_latency","Control computation before publication","Wall time (ms)",
                   [("wall_s",self.t,1000*self.series("wall_s"))])
         for i,sensor in enumerate(("scan","odom","imu"),13):
@@ -319,6 +333,7 @@ def main():
     p.add_argument("--scan",help="V2.6 captured LiDAR JSONL.gz (optional)")
     p.add_argument("--goal",type=float,nargs=2,help="Final goal in start-frame metres")
     p.add_argument("--out",default="husky_plots")
+    p.add_argument("--research-only",action="store_true",help="Seven independent research plots only")
     p.add_argument("--lidar-cap",type=float,default=8.,help="Range display limit only (metres)")
     p.add_argument("--max-skew",type=float,default=.05,help="Maximum nearest truth receipt skew (seconds)")
     p.add_argument("--scan-label",default="Recorded LiDAR",help="Use an explicit different label for reconstructed scans")
