@@ -4,7 +4,7 @@ This project studies how a robot can reach a goal using local sensor readings wi
 
 ## Latest results
 
-**[MentorPi Run 2](mentorpi/tile_waypoints/run2/)** reached both tile waypoints by onboard estimation in 53.62 s. [Lab video](mentorpi/tile_waypoints/run2/MentorPi_Run2.mp4) · [Eight figures and timing analysis](mentorpi/tile_waypoints/run2/MentorPi_Run2.pdf)
+**[MentorPi Run 2](mentorpi/tile_waypoints/run2/)** reached both tile waypoints by onboard estimation in 53.62 s. [Lab video · original frame rate](mentorpi/tile_waypoints/run2/MentorPi_Run2.mp4) · [Eight figures and timing analysis](mentorpi/tile_waypoints/run2/MentorPi_Run2.pdf)
 
 **[Husky Test 13](simulation/husky/test13/)** reached its Gazebo goal with 0.156 m settled error. [Delay report](simulation/husky/test13/Test13_Delays.pdf)
 
@@ -16,18 +16,12 @@ The current route uses [tile waypoints](mentorpi/tile_waypoints/) on a 0.60 m gr
 |---|---|---|
 | Single obstacle | [Align](mentorpi/MentorPiAlign.pyz) | Frozen baseline and offline regression reference |
 | Multiple obstacles | [GapCorridorLog](mentorpi/stage2b_gap_corridor_log/MentorPiStage2BRelaxedGapCorridorLog.pyz) | Selected obstacle avoidance baseline with side-switch logging |
-| Tile route | [TileWaypoints15cm](mentorpi/tile_waypoints/MentorPiStage2BTileWaypoints15cm.pyz) | Planner registered arrival at (10, 10) and (10, 18). The 15 cm check applies to obstacle clearance at the goal. |
+| Tile route | [TileWaypoints15cm](mentorpi/tile_waypoints/MentorPiStage2BTileWaypoints15cm.pyz) | Run 2 registered arrivals at (5, 5) and (5, 8). The 15 cm check applies to obstacle clearance at the goal. |
 | Live plots and localization comparison | [Shadow](mentorpi/tile_waypoints/MentorPiShadow.pyz) | The shadow estimate is observation-only. The package also contains the baseline planner and motor guard. |
 
 The project proceeds from 3D simulation with MentorPi constraints through planar validation to supervised lab runs. LiDAR and depth fusion remains future work. See [implementation notes](PAPER_DIFFERENCES.md) for validation limits.
 
-### Earlier experiments
-
-The stage directories retain their source, tests and research notes. Some historical builders require exact parent archives. From a full clone, use a separate checkout for those instructions and tests. This also recovers 150g and the first tile build.
-
-```sh
-git worktree add --detach ../mentorpi-history 3b9e8fe173361f87ee3eb79fe306a834082962c7
-```
+[Read the waypoint source and verify the package](mentorpi/tile_waypoints/). Earlier experimental implementations, their tests and development notes are available in the [archived MentorPi tree](https://github.com/shahtirth01/IIT-MANDI-MAPLESS-NAVIGATION/tree/f0e56db9d54cbe22acb2c9ecc0ac45cc4a01e8e0/mentorpi).
 
 ## Baseline references
 
@@ -72,7 +66,3 @@ The original top-level simulator files now live together in `simulation/`. Run o
 ## Research reference
 
 Imran Ali, Shaurya Dhiman, Anshul Kashyap, Anuj Nandanwar and Narendra Kumar Dhar, *Adaptive Perception and Terrain-Aware Predictive Control for Mapless Navigation in Unstructured Environment*. The planar lab controller adapts the method for a flat floor and a 2D laser scanner.
-
-## Stage 2B development history
-
-The [original Stage 2B](mentorpi/stage2b/), [reversal](mentorpi/stage2b_reversal/), [reversal V2](mentorpi/stage2b_reversal_v2/), [resilience](mentorpi/stage2b_resilient/), [side commitment](mentorpi/stage2b_commitment/) and [LabAudit](mentorpi/stage2b_audit/) directories preserve experimental sources, offline results and development notes. See the milestone table above for the tested executables.

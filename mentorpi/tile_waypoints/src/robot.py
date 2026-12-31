@@ -355,7 +355,7 @@ def main(trial):
                 u = ZERO.copy()
             if avoid:
                 pose = np.r_[trial.pos,trial.heading]
-                goal = trial.planner.goal.copy()
+                goal = np.asarray(trial.legs[trial.leg_index].end) if getattr(trial,"legs",()) else trial.planner.goal.copy()
                 log_line = ('motors',enabled,status,planner.escape.mode,'vx_vy',u[:2].round(3).tolist(),
                       'wz',round(float(u[2]),4),'heading',round(float(trial.heading),4),
                       'scan_xy',trial.pos.round(3).tolist(),
@@ -363,6 +363,8 @@ def main(trial):
                       'max_gap_deg',planner.diagnostics.get('largest_gap_deg'),'gap_bearing_deg',planner.diagnostics.get('gap_bearing_deg'),'compute_ms',progress.get('plan_elapsed_ms'),
                       'replan',planner.diagnostics.get('replan_reason'),'side',getattr(planner,'preferred_side',0),'dwell',planner.diagnostics.get('target_dwell',False),'local_KL',planner.diagnostics.get('local_kl'),
                       'margin_m',None if planner.diagnostics.get('selected_margin_m') is None else round(planner.diagnostics['selected_margin_m'],3))
+                if getattr(trial,"legs",()):
+                    log_line += ("waypoint",trial.leg_index+1,"tile_xy",np.round([-trial.pos[1]/trial.tile_size,trial.pos[0]/trial.tile_size],3).tolist())
             else:
                 print('motor_output',enabled,'state',status,'vx',round(float(u[0]),4),
                       'raw_remaining_m',round(float(norm(goal-pose[:2])),3),flush=True)

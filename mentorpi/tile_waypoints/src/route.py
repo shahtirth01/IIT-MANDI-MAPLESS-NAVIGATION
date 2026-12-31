@@ -12,6 +12,7 @@ from visibility import Visibility
 
 
 
+GOAL_CLEARANCE_M=0.150  # Endpoint check only. Motion constraints are independent.
 DIRECT_LOOKAHEAD_M=1.20
 
 def heading_after(heading,q):
@@ -35,6 +36,35 @@ def direct_target(tree, vis, goal, heading, reserve=RESERVE):
 
 def direct_available(tree, vis, goal, heading, reserve=RESERVE):
     return direct_target(tree,vis,goal,heading,reserve) is not None
+
+
+CORRIDOR_WEIGHT=1.0
+CORRIDOR_MIN_WIDTH=.02  # m of usable centre-line band
+
+def corridor_bands(world_hits,pos,remaining,reserve):
+    """Lateral centre-line bands [lo,hi] (world y) that a straight forward
+    pass could use: >= reserve from every observed return in the lane ahead
+    and inside the lateral limit. Empty list if none exists, or if nothing
+    constrains the lane (then there is nothing to rank)."""
+    lim=lab_limits.LATERAL_LIMIT
+    rel=world_hits-pos
+    sel=((world_hits[:,0]>pos[0]+.12)&(world_hits[:,0]<pos[0]+remaining+.05)
+         &(norm(rel,axis=1)<=R_OC)&(abs(world_hits[:,1])<lim+reserve))
+    ys=np.sort(world_hits[sel,1])
+    if len(ys)<4:
+        return np.zeros((0,2))
+    lo_edges=ys-reserve
+    hi_edges=ys+reserve
+    bands=[];cursor=-lim
+    for a,b in zip(lo_edges,hi_edges):
+        if a>cursor and min(a,lim)-cursor>=CORRIDOR_MIN_WIDTH:
+            bands.append((cursor,min(a,lim)))
+        cursor=max(cursor,b)
+        if cursor>=lim:
+            break
+    if cursor<lim and lim-cursor>=CORRIDOR_MIN_WIDTH:
+        bands.append((cursor,lim))
+    return np.array(bands).reshape(-1,2)
 
 
 def select(tree, vis, gp, goal, previous, heading, pos, info, *, exclude=None, preferred_side=0, reserve=RESERVE):
@@ -187,6 +217,28 @@ def select(tree, vis, gp, goal, previous, heading, pos, info, *, exclude=None, p
     # Require multiple supporting returns, rather than a single noisy beam.
     left=int(np.sum(ahead&outer&(world_hits[:,1]>0)))
     right=int(np.sum(ahead&outer&(world_hits[:,1]<0)))
+    # Through-gap corridor (engineering ranking term, not a paper component).
+    # If the observed returns ahead leave a lateral band that the robot can
+    # drive straight through (every return >= reserve from the band centre,
+    # inside the lateral limit), rank candidates by how close they point to
+    # that band. This replaces the outer-side / second-cluster advisories,
+    # which treated an obstacle at the far side of a passable gap as a reason
+    # to avoid the gap. Ranking only: occluded space never certifies a path,
+    # and every candidate still passes the raw clearance and visibility gates.
+    bands=corridor_bands(world_hits,pos,remaining,reserve)
+    if len(bands):
+        # Only when the observations leave usable corridors on ONE side of the
+        # robot is the side choice forced; with corridors on both sides the
+        # original scoring (and its late detour) is kept unchanged.
+        centre=.5*(bands[:,0]+bands[:,1])-pos[1]
+        if (centre>.05).any() and (centre<-.05).any():
+            bands=bands[:0]
+    if len(bands):
+        cy=world_pts[:,1]
+        gap_to_band=np.min(np.maximum(0.,np.maximum(bands[:,0][None,:]-cy[:,None],cy[:,None]-bands[:,1][None,:])),axis=1)
+        score+=CORRIDOR_WEIGHT*np.clip(gap_to_band/.45,0.,1.)
+        info['corridor_bands']=[[round(float(a),3),round(float(b),3)] for a,b in bands]
+        left=right=0
     if (left>=4)!=(right>=4):
         side=1. if left>=4 else -1.
         risk=np.clip(side*world_pts[:,1]/.45,0.,1.)
@@ -197,7 +249,7 @@ def select(tree, vis, gp, goal, previous, heading, pos, info, *, exclude=None, p
     lane=world_hits[(abs(world_hits[:,1])<lab_limits.LATERAL_LIMIT+reserve)&
                     (world_hits[:,0]>pos[0]+.12)&
                     (world_hits[:,0]<pos[0]+remaining)]
-    if len(lane)>=8:
+    if len(lane)>=8 and not len(bands):
         split=lane[:,0].min()+.40
         far=lane[lane[:,0]>split]
         if len(far)>=4 and np.sum(lane[:,0]<split-.20)>=4:
@@ -352,11 +404,16 @@ class Route:
             print('DIRECT_LOCAL | 1.20 m goal-aligned connection clear',flush=True)
         self.direct_open=bool(direct)
         if direct or (self.side_anchor is not None and norm(pos-self.side_anchor)>=(1.2 if lab_limits.RELAXED else .15)):
+            if self.preferred_side:
+                print('SIDE_RELEASE | t=%.1f pos=(%.2f,%.2f) was=%s reason=%s travelled=%.2f nearest_m=%.2f'%(
+                    scan_time,pos[0],pos[1],'L' if self.preferred_side>0 else 'R',
+                    'direct_open' if direct else 'travel>=1.2m',
+                    0. if self.side_anchor is None else float(norm(pos-self.side_anchor)),float(nearest)),flush=True)
             self.side_anchor=None
             self.preferred_side=0
         blocked=previous is not None and segment_clearance(tree,ZERO[:2],previous)<reserve
         hidden=previous is not None and not vis.segment(previous[None])[0]
-        goal_blocked=tree.query(goal)[0]<RESERVE
+        goal_blocked=tree.query(goal)[0]<GOAL_CLEARANCE_M
         # A far goal (beyond the 2 m GP horizon) is not judged from far-away returns
         # (chairs, desks, people near the goal point). The check applies once it is near.
         if lab_limits.RELAXED and goal_blocked and norm(goal)>R_OC+.5:
@@ -423,7 +480,7 @@ class Route:
         if goal_blocked:
             if not getattr(self,'_gb_printed',False):
                 self._gb_printed=True
-                print('GOAL_BLOCKED | goal %.2f m away is %.3f m from nearest scan point, needs >= %.3f m | move goal or boxes'%(norm(goal),float(tree.query(goal)[0]),RESERVE),flush=True)
+                print('GOAL_BLOCKED | goal %.2f m away is %.3f m from nearest scan point, needs >= %.3f m | move goal or boxes'%(norm(goal),float(tree.query(goal)[0]),GOAL_CLEARANCE_M),flush=True)
             self.target=self.plan=None
             info['replan_reason']='goal_blocked'
             return self.stop('goal_clearance')
@@ -550,6 +607,21 @@ class Route:
                 self.target_selected_at=scan_time
             self.target=new
             lateral_delta=new[1]-pos[1]
+            side_now=int(np.sign(lateral_delta)) if abs(lateral_delta)>.15 else 0
+            side_prev=getattr(self,'_logged_side',0)
+            if side_now and side_prev and side_now!=side_prev:
+                self.side_switches=getattr(self,'side_switches',0)+1
+                # passed: no return still AHEAD (body x>0.10 m, within 0.7 m) on the side being
+                # left behind, i.e. the obstacle end was reached before the switch.
+                body=tree.data
+                still=(body[:,0]>.10)&(body[:,1]*side_prev<-.02)&(norm(body,axis=1)<.7)
+                print('SIDE_SWITCH #%d | t=%.1f pos=(%.2f,%.2f) %s->%s passed=%s reason=%s commit=%s nearest_m=%.2f reserve=%.3f invalid=%s direct=%s bands=%s failed=%d'%(
+                    self.side_switches,scan_time,pos[0],pos[1],'L' if side_prev>0 else 'R','L' if side_now>0 else 'R',
+                    not bool(still.any()),info.get('replan_reason'),self.preferred_side,float(nearest),float(reserve),
+                    info.get('replan_reason') in ('target_blocked','target_unobserved'),bool(direct),
+                    info.get('corridor_bands'),len(self.failed)),flush=True)
+            if side_now:
+                self._logged_side=side_now
             if not direct and self.side_anchor is None and abs(lateral_delta)>.15:
                 self.side_anchor=pos.copy()
                 self.preferred_side=int(np.sign(lateral_delta))

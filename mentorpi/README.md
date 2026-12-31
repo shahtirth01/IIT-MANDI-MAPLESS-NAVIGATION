@@ -2,6 +2,8 @@
 
 [Run 2 results](tile_waypoints/run2/) · [Video](tile_waypoints/run2/MentorPi_Run2.mp4) · [Plots](tile_waypoints/run2/plots/) · [Tile waypoint controller](tile_waypoints/MentorPiStage2BTileWaypoints15cm.pyz)
 
+[Waypoint source and verification](tile_waypoints/) · [Previous Stage 2B experiments](https://github.com/shahtirth01/IIT-MANDI-MAPLESS-NAVIGATION/tree/f0e56db9d54cbe22acb2c9ecc0ac45cc4a01e8e0/mentorpi)
+
 ## Align single-obstacle baseline
 
 [Hardware trial](TRIAL.md) · [Frozen zipapp](MentorPiAlign.pyz) · [Python source](src/) · [Offline checks](tests/)

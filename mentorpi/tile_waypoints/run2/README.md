@@ -2,7 +2,7 @@
 
 [Watch or download the lab video](MentorPi_Run2.mp4) · [Read the eight-page report](MentorPi_Run2.pdf) · [Tested controller](../MentorPiStage2BTileWaypoints15cm.pyz)
 
-The robot started at (0, 0) facing forward. Each tile measures 0.60 m, with +X to the right and +Y forward. The planner registered both arrivals and the guard stopped with `planner_end scan_goal_estimate`. The MP4 preserves the full 65-second recording at normal speed with audio removed.
+The robot started at (0, 0) facing forward. Each tile measures 0.60 m, with +X to the right and +Y forward. The planner registered both arrivals and the guard stopped with `planner_end scan_goal_estimate`. The silent MP4 retains all 3,917 original frames at 832 × 464 pixels (about 60 fps). The video stream was copied without re-encoding.
 
 | Target (tiles) | Onboard estimate (tiles) | Estimated offset |
 |---|---|---:|
