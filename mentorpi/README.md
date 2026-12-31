@@ -1,4 +1,8 @@
-# MentorPi Align
+# MentorPi lab navigation
+
+[Run 2 results](tile_waypoints/run2/) · [Video](tile_waypoints/run2/MentorPi_Run2.mp4) · [Plots](tile_waypoints/run2/plots/) · [Tile waypoint controller](tile_waypoints/MentorPiStage2BTileWaypoints15cm.pyz)
+
+## Align single-obstacle baseline
 
 [Hardware trial](TRIAL.md) · [Frozen zipapp](MentorPiAlign.pyz) · [Python source](src/) · [Offline checks](tests/)
 
