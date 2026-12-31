@@ -70,3 +70,7 @@ The original large telemetry files are retained separately, not committed, to ke
 - test12_scan.jsonl.gz: `cb6bdeb300416674860782d2cd6bedab02f09797ef919c180382917d20ce47a6`
 
 The archived console log is a sampled record of the same successful run; the prior console-only plots are superseded.
+
+## Test 13 · V2.7
+
+[Custom-world navigation results, latency and response delay](test13/)
